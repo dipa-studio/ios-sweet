@@ -1,6 +1,6 @@
 """Run patched Mesa fences and st_finish against the actual Darwin transport.
 
-Only the GPU IOKit endpoint and Gallium type scaffolding are mocked. These
+Only the GPU IOKit endpoint, clock and Gallium type scaffolding are mocked. These
 checks establish completion ownership, not device rendering performance.
 """
 from pathlib import Path
@@ -80,7 +80,13 @@ kern_return_t IOServiceOpen(io_service_t a,unsigned b,unsigned c,io_connect_t *o
 kern_return_t IOObjectRelease(unsigned a){(void)a;return 0;}
 kern_return_t IOServiceClose(unsigned a){(void)a;return 0;}
 unsigned mach_task_self(void){return 1;}
+static int fence_clock_gettime(clockid_t clock,struct timespec *now){
+ (void)clock;static uint64_t ns=1000000000;ns+=100000;
+ now->tv_sec=ns/1000000000;now->tv_nsec=ns%1000000000;return 0;
+}
+#define clock_gettime fence_clock_gettime
 #include "sweet-panthor-drm.c"
+#undef clock_gettime
 kern_return_t IOConnectCallStructMethod(unsigned c,unsigned s,const void *in,size_t n,void *out,size_t *size){
  (void)c;assert(in&&out&&n==*size);
  if(s==SWEET_GPU_PING)return 0;
@@ -164,8 +170,13 @@ int main(int argc,char **argv){
   assert(panfrost_fence_finish(&screen,NULL,f,OS_TIMEOUT_INFINITE)&&gpu_waits==1);drop(&screen,&f);
  }else if(!strcmp(mode,"timeout")||!strcmp(mode,"hardware-error")){
   struct pipe_fence_handle *f=panfrost_fence_create(&ctx);gpu_wait_failure=!strcmp(mode,"timeout")?1:2;
-  assert(!panfrost_fence_finish(&screen,NULL,f,OS_TIMEOUT_INFINITE)&&!f->signaled);
-  assert(errno==(gpu_wait_failure==1?ETIMEDOUT:EIO)&&pend_count==1&&!signalled(f->syncobj,0));
+  /* Use a finite caller deadline: a bounded kernel poll timing out does not
+   * expire an infinite Gallium wait. The transport tests check errno ABI;
+   * this integration test checks that neither failure signals the fence. */
+  uint64_t budget=gpu_wait_failure==1?1000000:OS_TIMEOUT_INFINITE;
+  assert(!panfrost_fence_finish(&screen,NULL,f,budget)&&!f->signaled);
+  assert(gpu_waits&&pend_count==1&&!signalled(f->syncobj,0));
+  if(gpu_wait_failure==2)assert(errno==EIO);
   gpu_wait_failure=0;assert(panfrost_fence_finish(&screen,NULL,f,OS_TIMEOUT_INFINITE));drop(&screen,&f);
  }else if(!strcmp(mode,"allocation-failure")){
   fence_alloc_failure=1;assert(!panfrost_fence_create(&ctx)&&!fence_allocs&&!fence_objects_created&&!gpu_waits);
