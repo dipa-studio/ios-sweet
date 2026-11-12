@@ -34,6 +34,13 @@ SOC7 WiFi/MCU/BT firmware variants.10 MCU/BT checksums match vendor's signed-hig
 fold algorithm;9 descriptors accepted; legacyBT1a rejected for ignored low
 address0x11. Current BT offset0x5bc00, not obsolete disabled source0x100000.
 No firmware variant has been selected or loaded. AP HOST WFDMA is0x18024000;
+Historical Android target log independently records flavor `_t`, loads
+`soc7_0_ram_mcu_1_t_1_hdr.bin`, `soc7_0_ram_bt_1_t_1_hdr.bin` and
+`soc7_0_ram_wmmcu_1_t_1_hdr.bin`; it reaches BGF `0x02060000`,
+MCU `0x1d1e`, WMT success and `BT turn on OK`. Offline headers match
+sizes/SHA/address/offset/payload. This is historical evidence only;
+its EMI `0x8e500000+0x7e0000` differs from live `0x8f800000+0x800000`,
+and does not prove current XNU firmware execution.
 0x18402000 is MCU DMA, not AP HOST rings. Independent BT/docs review passed.
 
 Frozen2601 candidate under `research/matisse/20261113-wireless/`:
