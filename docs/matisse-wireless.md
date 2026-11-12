@@ -64,15 +64,19 @@ WLAN 属于 **SOC7 / Connac 2.x，AXI HIF / WFDMA**。SOC7 源码的
 
 | 内部地址 | `_HIF_AXI` 窗口偏移 | 以现场基址换算的 AP 地址 |
 | --- | --- | --- |
-| `0x54000000`，WFDMA DMA0 | `0x402000` | `0x18402000` |
-| `0x55000000`，WFDMA DMA1 | `0x403000` | `0x18403000` |
+| `0x7c024000`，HOST WFDMA DMA0 | `0x024000` | `0x18024000` |
+| `0x54000000`，MCU WFDMA DMA0 | `0x402000` | `0x18402000` |
+| `0x55000000`，MCU WFDMA DMA1 | `0x403000` | `0x18403000` |
 | `0x830c0000`，MCU bus/remap | `0x400000` | `0x18400000` |
 | `0x80020000`，WF top off | `0x4b0000` | `0x184b0000` |
 | `0x88000000`，MCU cfg | `0x4f0000` | `0x184f0000` |
 | `0x7c000000`，Conninfra | `0x000000` | `0x18000000` |
 
-这些换算来自原厂映射表，尚未用实机读值验证。不可将内部地址直接
-传给 `ml_io_map`。参考 AP command TX ring 15、固件下载 TX ring 16；
+这些换算来自原厂映射表，尚未用实机读值验证。HOST DMA0 的 AP
+基址也由同版本 `coda/soc7_0/wf_wfdma_host_dma0.h` 直接给出；其
+SHA256 记录于 `oneplus-host-wfdma-source.json`。不要把 MCU DMA
+窗口误作 AP HOST rings，也不可将内部地址直接传给 `ml_io_map`。
+参考 AP command TX ring 15、固件下载 TX ring 16；
 RX event ring 2，收发描述符和 DMA cache 一致性仍需实际移植。
 
 [hakios-mt6768 `84b0252`](https://github.com/oosexgang/hakios-mt6768/tree/84b025233e7350f3549ec5b8eb330fd74b4602f4)
@@ -134,11 +138,30 @@ ASan/UBSan 测试通过，覆盖分片、合包、截断、错误锁定、ISO、
 arm64 单文件交叉编译。完整内核构建、总测试数和实机结果以
 `NOTES.md` 最新交接为准；本节不声称已启动无线硬件。
 
+## 已冻结的 2601 诊断镜像
+
+代码提交 `04417ce`，28/28 定向测试通过，完整本机 CLT 内核构建
+成功。尝试用 `gh` 发起 Actions 构建收到 HTTP 422，仓库 Actions
+未启用，因此没有新的 CI run。独立复核已确认实际镜像中的内核
+10 个有效段、设备树、启动参数和完整分区预期哈希一致。
+
+忽略目录中的 `matisse-wireless2601.img` 为 7,106,560 字节，SHA256
+`6cbd8fe31c34fa1a1bc1aa7e6c7850c0c1be53b131af1df18b7899790ee3eb83`。
+它保留已验收的显示参数，关闭 GPU、触摸和按键驱动，启用 AP
+三寄存器诊断。`ufsrw=0 rootrw=0` 使根文件系统只读，现有 userdata
+尾部 4 MiB＋4 KiB 诊断区仍会写入控制台日志和标记。
+
+只读 preflight 已通过，现场 `boot_a` 与完整 64 MiB 恢复备份哈希
+一致。尚未运行此镜像。它没有自动返回 Recovery 的计时器；取得
+这次测试的明确确认后，用户需要在约 30 秒时按电源＋音量下返回
+fastboot。脚本随后恢复完整备份，并在 Recovery 核对完整分区哈希。
+具体文件、哈希、恢复状态及下一步记录在 `NOTES.md` 顶部。
+
 ## 下一步与验收点
 
 1. 冻结当前内核/display/GPU 基线，验证无线保留区没有被 XNU 管理；
-   完成具体只读诊断镜像、输入哈希和恢复方案后，按本项目规则取得
-   对该次临时 boot_a 写入的明确确认。先取得 `sweetconn=1` 三个
+   2601 镜像、输入哈希和恢复方案已冻结，按本项目规则取得
+   对该次临时 boot_a 写入及诊断区写入的明确确认。先取得 `sweetconn=1` 三个
    AP 值；本次用户的移植请求不等于后续每次分区写入授权。
 2. 移植 MT6983 Conninfra 供电、PMIC、时钟、复位、bus protect、
    EMI remap/MPU、RF SPI/校准和超时退出。每步核对原厂顺序；

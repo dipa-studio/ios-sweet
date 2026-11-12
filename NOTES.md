@@ -1,4 +1,73 @@
 # iOS 16 on sweet (Redmi Note 10 Pro, SM7150) - working notes
+## WIRELESS PORT 2026-11-13: 2601 REVIEWED; AWAIT EXACT TRIAL APPROVAL
+
+User requested WLAN and Bluetooth porting. Actual target is matisse/MT6983.
+Implemented shared AP-only CONNSYS gate capture (3 reads, no CONN mapping or
+writes), disabled-by-default XNU entry `sweetconn=1`, bounded raw H4 decoder,
+strict WMT FUNC_CTRL codec, and checked EMI firmware descriptors. New canonical
+sources under `xnu/wireless/`; patch0217 installs them and platform start hook.
+Code committed `04417ce`; pushed fork branch `codex/matisse-wireless-foundation`.
+No controller service is advertised; scan/join/pair are NOT implemented yet.
+Read-only inventory tool confirms Recovery matisse/mt6983, no loaded/bound radio
+drivers. Live DT: WiFi AXI0x18000000+0x700000, INTID586/601; BT587/602/588;
+BTIF0x1100c000 with DMA0x11301400/480, INTID266/258/259. CONNSYS reserve
+0x8f800000+8MiB (EMI7e0000 +SCP20000); WiFi DMA0xbe000000+20MiB. All are
+outside current XNU-managed RAM. Raw dumps/identifiers/firmware stay ignored.
+
+28 tests pass:8 inventory +6 actual-C AP gates +7 actual-C XNU wrapper +7
+actual-C BT H4/WMT/firmware cases (C under ASan/UBSan). Patch0217 applies to
+current build baseline and reconstructs all7 canonical source files exactly.
+Final full local CLT kernel build exit0, including all4 wireless C objects,
+in isolated `xnu/out/wireless2601/local`. Plain arm64 Mach-O symbols verified.
+`gh workflow run xnu.yml -R Jinsens/ios-sweet --ref
+codex/matisse-wireless-foundation` rejected HTTP422: Actions disabled for that
+repository. No CI run ID or CI success. Logs `build2601-final.log`,
+`tests-all.log` and source hashes `kernel2601-manifest.json` stay ignored.
+Repository-wide validation still fails pre-existing missing0085 and six CRLF
+shell checkout issues; wireless Python syntax and targeted tests pass.
+
+Exact vendor refs and hash manifests under ignored
+`research/matisse/20261113-wireless/`: MiCode/MTK_kernel_modules rubens-s-oss
+c66b3c9ce7b5c0bc3d72a829f6542200deaa8a9c; OnePlus MT6983 modules SOC7_0 at
+a362bee38655f234d8ba4d5e24ccaa465254aef1. Offline existing vendor_a EROFS yielded
+SOC7 WiFi/MCU/BT firmware variants.10 MCU/BT checksums match vendor's signed-high
+fold algorithm;9 descriptors accepted; legacyBT1a rejected for ignored low
+address0x11. Current BT offset0x5bc00, not obsolete disabled source0x100000.
+No firmware variant has been selected or loaded. AP HOST WFDMA is0x18024000;
+0x18402000 is MCU DMA, not AP HOST rings. Independent BT/docs review passed.
+
+Frozen2601 candidate under `research/matisse/20261113-wireless/`:
+- `kernel2601.development.sweet`,16807704B, SHA256
+  e9629e3728496b65894f9b91760ee62ad43b673bca6c70dfed9e352abc3cc5fe.
+- `matisse-wireless2601.img`,7106560B, SHA256
+  6cbd8fe31c34fa1a1bc1aa7e6c7850c0c1be53b131af1df18b7899790ee3eb83.
+  Expected complete64MiB trial boot_a SHA256
+  5c789591012c9e354d529c4ed668281c5d0f75abd120cca35082611b41bce428.
+- Complete restore `backup/boot_a-before-2499-20261110.img`,67108864B, SHA256
+  c4b70dafb0b8a69ce59f6a246c7bab5412827c80306dde6113cc483b9ec707d8.
+- Frozen2521 GPU runtime/VM sources, exact2518 display sources and timings;
+  GPU/touch/keys/USB/battery disabled, `sweetconn=1`, `ufsrw=0 rootrw=0`.
+  Plain frozen2317 shim, NO automatic Recovery timer. Existing userdata tail
+  (last4MiB+4KiB) still records diagnostic console/marks despite read-only root.
+- Runner `wireless2601-run-once.py` SHA256
+  5de13a08741fe96c19fd5af52342f0691f54e4d3b0e267683fb5e3e2ddac5163.
+  Shared device lock, exact image approval, Recovery/slot/geometry/baseline
+  guards and journal-before-write; full64MiB backup restored/hash-verified.
+  Read-only preflight passed, live boot_a matched complete baseline SHA above.
+  Independent image/runner review passed: all10 loadable Mach-O segments,
+  embedded ADT/cmdline/ramdisk/signature and predicted partition hash verified.
+
+NEXT: obtain specific human2601 approval covering temporary boot_a write,
+existing diagnostic tail writes and full backup restoration. User must return
+to fastboot with Power+VolumeDown after~30s; runner restores, reboots Recovery,
+and clears restore_pending ONLY after full64MiB hash matches. No2601 execution
+or new device partition write/reboot/mount/module load is authorized/performed.
+Capture fresh SWEET CONN/2601 identity, then implement conninfra power/clock/EMI,
+WFSYS WFDMA firmware command path and BTIF/BGF. HOST_GATES_OPEN does NOT establish
+CONN off-domain clocks; vendor fresh clock detector+IP checks remain required.
+iOS Apple80211 and Bluetooth controller ABI, scan/connect/pair remain unfinished.
+
+
 
 ## >>> UI FREEZE 2026-11-13: 25F1 DIAGNOSTIC READY; AWAIT EXACT TRIAL APPROVAL <<<
 
