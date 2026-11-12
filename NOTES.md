@@ -105,7 +105,107 @@ sweetfb_hold_us=14500 sweetfb_lead=300` in later GPU images.52 tests pass.
 Trial completed with full64MiB boot_a restoration independently verified.
 Details/hashes under DISPLAY COMPLETE below. No new write is authorized.
 
-## >>> GPU PERFORMANCE 2026-11-13: ASYNC FIX BUILT; 2521 CANDIDATE READY; NO NEW DEVICE WRITE <<<
+## >>> GPU PERFORMANCE 2026-11-13: 2522 READY; BOTH READ-ONLY PREFLIGHTS PASS; AWAIT NEW TRIAL APPROVAL <<<
+
+Current work: user requested continued GPU optimization. Actual2521 artifacts
+show the previous trial completed although the handoff below was stale. Trial
+journal status=complete-restored-Recovery, restore_pending=false; fastboot at
+200.32s, exact image acc1850b...e1c5fd and full written partition cdab1c50...862f66.
+Full64MiB boot_a restored to c4b70daf...ec707d8. This session independently
+rechecked that complete hash over adb in Recovery (matisse/slot_a/root).
+Root-delta journal complete-verified-no-reboot/write_pending=false: all91 runs
+installed and full16GiB hash f94e8143...db25 verified BEFORE UI boot. Mesa2521
+and SweetGPUBench remain installed; app execution/benchmark still unverified.
+No new partition write is authorized by this optimization request.
+
+Fresh2521 log identity confirms exact2521 boot args including2518 visual fix.
+629 timeline/69 detailed frames;13,800 submits avg4us and waits avg335us,
+max5950us. No GPU fault/fatal/low-MMU/asfault or nonzero rc in fresh log.
+Same6-draw/65-call sampled frames median5317->4499.5us (n19/n8), finalwait
+1448->1142us; overall GPU gain is NOT isolated because2520 used a different
+display baseline. No sustainedFPS claim. Export-failed diagnostics
+(1340 in2521 vs986 in2520) are explained by the Mesa fence defect below.
+Evidence: shim2521-ui/gpu-normal/{journal.json,after-console.txt} and
+gpu-perf-followup-audit/{apply-root2521-journal.json,comparison2521.json}.
+
+Completed kernel patch `a6a5dca` moves only6 report-only reads out of each wait
+poll (14->8 reads/poll plus6 final snapshot), preserving per-poll fence,
+extract, ALL fault checks, barrier, deadline and re-doorbells. gpu_wait now
+uses a private zeroed report: it drops gpu_lock while polling and concurrent
+enqueue could overwrite global last_report, including the wait result.
+Actual-C/C++ tests cover read budget/final snapshot/fault priority and report
+isolation; old-code/safety mutations fail. Independently reviewed. Full local
+Xcode build exit0; no CI run. All8 canonical GPU/display hashes match isolated
+build sources, preserving exact2518 display sources/boot args.
+
+Mesa fix committed `679ca63`: panfrost_fence_create formerly called unsupported
+Linux sync-file export, returned NULL, and st_finish skipped fence_finish.
+This is a confirmed normal-path completion bug for the app's offscreen FBO;
+UI still waits elsewhere, so do not say all GPU synchronization was absent.
+Darwin now owns an independent syncobj retaining the immutable last GPU
+ticket via Transfer. Linux path unchanged. Also fixes null-member reference
+arguments exposed by UBSan. Actual patched Mesa fence +st_finish +transport
+tests verify real WAIT, source reset/destroy/reuse, failures/ref lifetime;
+old-code mutation fails. Independent review passed. Upstream st_finish still
+ignores fence_finish=false; app GPU fault-path reporting remains unverified.
+
+Complete arm64/iOS16 Mesa build exit0; strict ad-hoc signature/install-name/
+dependency checks pass, no libglapi dependency. Test suite37/37 passes;
+actual-C/C++ tests use ASan/UBSan. Evidence tests-final.log in audit directory.
+Frozen candidate Mesa separately passes10/10 actual fence/st_finish/transport
+integration checks (tests-frozen-mesa.log). Test timeout uses a finite caller
+deadline and deterministic clock; a bounded kernel poll is not an infinite
+caller's deadline. Validation/test follow-up committed `24142e3`.
+Mesa2522 deliberately freezes transport source d07b981d...65f644 from dcb67bb
+(copy mesa2522/sweet-panthor-drm.compiled.c). Concurrent UI-freeze transport
+fix `2d27cff` is NOT in this frozen library. Do not rebuild or substitute a
+newer library under the2522 approval/hash; use a separately reviewed candidate.
+Frozen artifacts under research/matisse/20261109-resident-gpu/ (ignored):
+- gpu-perf2522-audit/kernel2522.development.sweet,16,807,240B,
+  SHA9b8f325b5589f64cc870b7052a44cf94a3df0989deadfbe44e222f30e23ecfc1.
+- gpu-perf2522-audit/mesa2522/libOSMesa.8.dylib,15,724,416B,
+  SHAb70d2772ffe6bc7d98dc6ca8c409cbaf55ffafddfe3df5a6fe0a02395144801a.
+- shim2522-te/matisse-shim-gpu2522.img,26,750,976B,
+  SHA1a18e42d82b99554d933824ebd75669790f8946c11a56d35ac89bab23e838fe8.
+- Predicted full64MiB boot_a during trial:
+  df65b68759869680ad948eaf47aa3bc8b0d5193d77cec0765777bd15d406c8df.
+- gpu-perf2522-audit/{kernel2522-manifest.json,trial2522-manifest.json,
+  mesa2522/manifest.json,build-kernel-final.log,build-mesa-final.log,
+  build2522-args.json,build-image-final.log}. No new hardware result.
+New2522 builder changes17 allowlist IDs in a COPY of2521 builder; original
+untouched. Same syncswap1/vendor1/hold14500/lead300/native60/gpuasync1/DVFSoff.
+
+Fresh read-only root snapshot complete:270.426s,20 changed128MiB chunks from
+2521 seed; all128 device chunks verified twice, no device writes/temp captures.
+live-root-read2522.dmg SHAad84c14ece51633573322fc443dbf2cb1c85b7d40b4ea12606c7889621c7fc56.
+Offline edit complete: ONLY libOSMesa replaced, existing GLES bridge and
+entire installed benchmark app tree unchanged. Strict signatures pass;
+readonly fsck_hfs -fn exit0 / iOSRoot appearsOK. Old Mesa590d...f7a backed up.
+Root candidate SHA5284e5838f786ef35b7efc014147e1d1f938eb3d0304a0fb548adbe989714fd0.
+root-delta2522:161 runs/13,893,632B, all before/after blocks retained and
+independently verified; exact manifest
+244cf25edfada6ede9c25b05e1568f754cd73a47a61284ff639d030e5201b8bc.
+apply-root2522.py default READ-ONLY preflight exit0: all161 target preimages
+and full current16GiB root match fresh snapshot. Boot runner READ-ONLY
+preflight exit0: image and complete backup hashes/device geometry verified.
+Original shared device-run.lock used by snapshot/root/boot runners.
+Boot runner requires exact reviewed manifest/root-after SHA and completed
+same-device apply journal, rehashes full root before writing boot_a, fails
+on trial error/return timeout after restoration. Independently reviewed.
+Root/boot runners have NOT executed their write modes; no apply journal or
+boot trial journal exists. Exact commands/scripts/manifests and preflight
+logs are frozen in audit directory. No2522 hardware/FPS result.
+
+Next step requires fresh human confirmation under AGENTS.md (2521 approval
+was consumed): (1) install reviewed2522 Mesa delta into existing userdata;
+(2) temporary boot_a image1a18e42d...e838fe8 trial, then restore+independently
+verify full64MiB c4b70daf...ec707d8 backup. This retains the new Mesa library;
+later library rollback after UI requires a FRESH root snapshot/file edit,
+never reversal of old HFS metadata blocks. No GPT/other partition changes.
+Keep this2522 GPU trial separate from the other chat's25f1 UI diagnostic and
+wireless2601 candidates. No2522 install/boot write is yet authorized.
+
+### 2521 build and preparation record (completed trial above)
 
 Latest milestone: transport fix committed `dcb67bb`, independently reviewed.
 16 actual-C transport +4 kernel C/C++ ASan/UBSan tests pass (20 total).
@@ -138,16 +238,22 @@ Frozen artifacts under `research/matisse/20261109-resident-gpu/` (ignored):
   Optional sweetiolog=PosterBoard removed to fit608-byte boot line; glframes
   and other GPU diagnostics preserved. Failed too-long build saved separately.
 
-Read-only Recovery preflight confirms matisse/slot_a/root, userdata unmounted,
-boot_a exactly c4b70daf...ec707d8. Fresh current16GiB root snapshot is being
-verified from2473 seed by128MiB device hashes; script/log under audit directory.
-No2521 root delta/boot runner has executed. No new hardwareFPS claim.
-Human now explicitly approved2521 device trial: “可以设备试验”. Follow-up
+Read-only Recovery preflight confirmed matisse/slot_a/root, userdata unmounted,
+boot_a exactly c4b70daf...ec707d8. Fresh16GiB root snapshot was verified
+from2473 seed by128MiB device hashes; script/log under audit directory.
+Human explicitly approved2521 device trial: “可以设备试验”. Follow-up
 explained candidate Mesa+app install, temporary boot and full boot_a restore.
-Next: finish offline root delta, all preimages, reviewed single-device runners,
-then execute this approved trial and verify full restoration. No later trial
-is authorized. Fresh root snapshot verified all128 chunks in230s (25 drifted
+The approved2521 trial subsequently completed as recorded above. No later
+trial is authorized. Fresh root snapshot verified all128 chunks in230s (25 drifted
 chunks copied from device); no device writes during snapshot.
+Offline root edit completed; fsck_hfs -fn exit0/volumeOK, strict app signature
+passes. Only libOSMesa replaced and /Applications/SweetGPUBench.app added;
+existing GLES bridge unchanged. Exact old library SHA matches inspected2473.
+Fresh root before SHA b21f52bbb97a50bad1b7e582867140856d3357f8db59bd1e172528865a78c2e0;
+candidate after f94e8143216ec9ebfd07c0602f0a84a6a7b0b0a14a24453e1a969c9e9e50db25.
+Delta root-delta2521:91 runs/16,396,288B, before/after blocks retained.
+New boot runner independently reviewed; read-only preflight exit0 before
+the now-completed root install and temporary boot trial.
 After UI boot, root metadata drifts: library rollback must use a NEW current
 snapshot/file replacement, never blindly reverse the old metadata delta.
 
