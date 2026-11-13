@@ -1,0 +1,471 @@
+--- a/bsd/conf/files
++++ b/bsd/conf/files
+@@ -110,6 +110,8 @@
+ bsd/dev/mt6983_conninfra.c		standard
+ bsd/dev/mtk_bt_h4.c			standard
+ bsd/dev/mtk_bt_firmware.c		standard
++bsd/dev/mtk_btif_pio.c			standard
++bsd/dev/mtk_wifi_firmware.c		standard
+ bsd/dev/sweet_wireless.c			standard
+ bsd/dev/sweet_sample.c			standard
+ bsd/dev/sweet_keys.c			standard
+--- /dev/null
++++ b/bsd/dev/mtk_btif_pio.c
+@@ -0,0 +1,153 @@
++/* PIO transfer semantics: MiCode/Xiaomi_Kernel_OpenSource,
++ * 270b84910b941bf75490fccdb5fb2b3021dd7cbf,
++ * drivers/misc/mediatek/btif/common/{btif_plat.c,plat_inc/btif_priv.h}.
++ * This bounded core contains no hardware initialization or direct mappings.
++ */
++#include "mtk_btif_pio.h"
++
++#define BTIF_DATA 0x00u
++#define BTIF_IIR 0x08u
++#define BTIF_LSR 0x14u
++#define BTIF_IIR_RX_MASK 0x44u /* RX=1<<2, timeout=0x11<<2 */
++#define BTIF_LSR_THRE 0x20u
++#define BTIF_LSR_TEMT 0x40u
++
++static int
++ready(struct mtk_btif_pio *session)
++{
++    if (!session)
++        return MTK_BTIF_PIO_ARGUMENT;
++    if (!session->active)
++        return MTK_BTIF_PIO_INACTIVE;
++    return session->error;
++}
++
++static int
++io_failed(struct mtk_btif_pio *session, int error)
++{
++    session->io_error = error;
++    session->error = MTK_BTIF_PIO_IO;
++    return session->error;
++}
++
++int
++mtk_btif_pio_begin(struct mtk_btif_pio *session,
++    const struct mtk_btif_pio_io *io, struct mtk_bt_h4 *decoder,
++    unsigned prerequisites)
++{
++    if (!session)
++        return MTK_BTIF_PIO_ARGUMENT;
++    session->active = 0;
++    session->error = 0;
++    session->io_error = 0;
++    if (!io || !io->read32 || !io->read8 || !io->write8 || !decoder ||
++        prerequisites != MTK_BTIF_PIO_PREREQUISITES)
++        return MTK_BTIF_PIO_ARGUMENT;
++    mtk_bt_h4_reset(decoder);
++    if (decoder->error)
++        return MTK_BTIF_PIO_ARGUMENT;
++    session->io = *io;
++    session->decoder = decoder;
++    session->active = 1;
++    return MTK_BTIF_PIO_OK;
++}
++
++void
++mtk_btif_pio_end(struct mtk_btif_pio *session)
++{
++    if (session)
++        session->active = 0;
++}
++
++int
++mtk_btif_pio_tx(struct mtk_btif_pio *session, const uint8_t *bytes,
++    size_t length, size_t budget, size_t *written)
++{
++    size_t count = 0;
++    int result;
++    if (!written)
++        return MTK_BTIF_PIO_ARGUMENT;
++    *written = 0;
++    if (!bytes && length)
++        return MTK_BTIF_PIO_ARGUMENT;
++    result = ready(session);
++    if (result)
++        return result;
++    while (count < length && count < budget) {
++        uint32_t status;
++        size_t room, i;
++        int error = session->io.read32(session->io.context, BTIF_LSR, &status);
++        if (error)
++            return io_failed(session, error);
++        if (status & BTIF_LSR_TEMT)
++            room = 16;
++        else if (status & BTIF_LSR_THRE)
++            room = 8;
++        else
++            return MTK_BTIF_PIO_BUSY;
++        if (room > length - count)
++            room = length - count;
++        if (room > budget - count)
++            room = budget - count;
++        for (i = 0; i < room; i++) {
++            error = session->io.write8(session->io.context, BTIF_DATA,
++                bytes[count]);
++            if (error)
++                return io_failed(session, error);
++            count++;
++            *written = count;
++        }
++    }
++    return MTK_BTIF_PIO_OK;
++}
++
++int
++mtk_btif_pio_rx(struct mtk_btif_pio *session, size_t budget, size_t *read)
++{
++    size_t count = 0;
++    int result;
++    if (!read)
++        return MTK_BTIF_PIO_ARGUMENT;
++    *read = 0;
++    result = ready(session);
++    if (result)
++        return result;
++    while (count < budget) {
++        uint32_t status;
++        uint8_t byte;
++        int error = session->io.read32(session->io.context, BTIF_IIR, &status);
++        if (error)
++            return io_failed(session, error);
++        /* Follow the vendor's indication bits; no invented NINT gate. */
++        if (!(status & BTIF_IIR_RX_MASK))
++            break;
++        error = session->io.read8(session->io.context, BTIF_DATA, &byte);
++        if (error)
++            return io_failed(session, error);
++        count++;
++        *read = count;
++        if (mtk_bt_h4_feed(session->decoder, &byte, 1, 0)) {
++            session->error = MTK_BTIF_PIO_FRAME;
++            return session->error;
++        }
++    }
++    return MTK_BTIF_PIO_OK;
++}
++
++int
++mtk_btif_pio_tx_drained(struct mtk_btif_pio *session, int *drained)
++{
++    uint32_t status;
++    int error, result;
++    if (!drained)
++        return MTK_BTIF_PIO_ARGUMENT;
++    *drained = 0;
++    result = ready(session);
++    if (result)
++        return result;
++    error = session->io.read32(session->io.context, BTIF_LSR, &status);
++    if (error)
++        return io_failed(session, error);
++    *drained = (status & BTIF_LSR_TEMT) != 0;
++    return MTK_BTIF_PIO_OK;
++}
+--- /dev/null
++++ b/bsd/dev/mtk_btif_pio.h
+@@ -0,0 +1,77 @@
++#ifndef SWEET_MTK_BTIF_PIO_H
++#define SWEET_MTK_BTIF_PIO_H
++
++#include <stddef.h>
++#include <stdint.h>
++#include "mtk_bt_h4.h"
++
++/* Caller attests these prerequisites before begin, after a real transport
++ * reset/drain boundary. This engine never establishes them or touches clocks,
++ * power, DMA, FIFO configuration, interrupt enables, or GIC state.
++ * DMA_STOPPED also attests TX/RX PIO mode (BTIF DMA_EN bits clear), actual
++ * APDMA stopped, hardware TX FIFO16 and TX threshold8. THRE=>8 depends on
++ * that threshold. No deep idle/FW sleep or clock release while active.
++ * RX indication must remain configured as the vendor expects (IER_RXFEN);
++ * mask interrupt DELIVERY at GIC. IIR behavior with IER=0 is unverified.
++ */
++#define MTK_BTIF_PIO_BGF_READY (1u << 0)
++#define MTK_BTIF_PIO_CLOCK_HELD (1u << 1)
++#define MTK_BTIF_PIO_DRIVER_OWNS (1u << 2)
++#define MTK_BTIF_PIO_DMA_STOPPED (1u << 3)
++#define MTK_BTIF_PIO_RX_INDICATION (1u << 4)
++#define MTK_BTIF_PIO_GIC_MASKED (1u << 5)
++#define MTK_BTIF_PIO_PREREQUISITES 0x3fu
++
++enum mtk_btif_pio_result {
++    MTK_BTIF_PIO_OK = 0,
++    MTK_BTIF_PIO_BUSY = 1,
++    MTK_BTIF_PIO_ARGUMENT = -1,
++    MTK_BTIF_PIO_INACTIVE = -2,
++    MTK_BTIF_PIO_IO = -3,
++    MTK_BTIF_PIO_FRAME = -4
++};
++
++/* Offsets are relative to the caller's BTIF mapping. No direct MMIO occurs.
++ * Return zero only on confirmed completion. A failed byte callback may have
++ * consumed/written its byte: that completion is unknown, so the session is
++ * poisoned and must never replay/retry it. Counts include confirmed bytes only.
++ */
++struct mtk_btif_pio_io {
++    void *context;
++    int (*read32)(void *, uint32_t offset, uint32_t *);
++    int (*read8)(void *, uint32_t offset, uint8_t *);
++    int (*write8)(void *, uint32_t offset, uint8_t);
++};
++
++struct mtk_btif_pio {
++    struct mtk_btif_pio_io io;
++    struct mtk_bt_h4 *decoder;
++    int active;
++    int error;
++    int io_error;
++};
++
++/* decoder must already be initialized by mtk_bt_h4_init. session must be
++ * zero-initialized or previously initialized before calling transfer/end.
++ * Serial owner only; callbacks must not reenter or mutate this session or its
++ * H4 decoder. begin resets H4 state, so call only after underlying hardware is
++ * reset/drained and all prerequisites reestablished, never as a byte retry.
++ * session/io/decoder and data/output storage must not overlap.
++ */
++int mtk_btif_pio_begin(struct mtk_btif_pio *,
++    const struct mtk_btif_pio_io *, struct mtk_bt_h4 *, unsigned prerequisites);
++void mtk_btif_pio_end(struct mtk_btif_pio *);
++/* Each call transfers at most budget bytes. TX returns BUSY when a readiness
++ * check blocks further work, possibly after confirmed partial progress.
++ * Budget exhaustion is OK, with pending bytes owned by the caller.
++ */
++int mtk_btif_pio_tx(struct mtk_btif_pio *, const uint8_t *, size_t length,
++    size_t budget, size_t *written);
++/* RX checks IIR before EVERY byte and forwards each confirmed byte to H4.
++ * An asserted/stuck IIR cannot exceed budget. Empty RX returns OK/read=0.
++ */
++int mtk_btif_pio_rx(struct mtk_btif_pio *, size_t budget, size_t *read);
++/* PIO TEMT only: this does not establish DMA idle or grant FW ownership. */
++int mtk_btif_pio_tx_drained(struct mtk_btif_pio *, int *drained);
++
++#endif
+--- /dev/null
++++ b/bsd/dev/mtk_wifi_firmware.c
+@@ -0,0 +1,127 @@
++/* Format reference: OnePlusOSS/android_kernel_modules_oneplus_mt6983,
++ * a362bee38655f234d8ba4d5e24ccaa465254aef1, gen4m/include/chips/fw_dl.h,
++ * chips/common/fw_dl.c (wlanGetConnacTailerInfo/wlanGetConnacFwInfo), and
++ * chips/soc7_0/soc7_0.c and include/chips/soc7_0.h
++ * (ROM_EMI_HEADER/download stage).
++ * Decode bytes explicitly: no packed/native-endian struct casts or allocation.
++ */
++#include "mtk_wifi_firmware.h"
++
++static uint32_t
++read_le32(const uint8_t *p)
++{
++    return (uint32_t)p[0] | (uint32_t)p[1] << 8 |
++        (uint32_t)p[2] << 16 | (uint32_t)p[3] << 24;
++}
++
++int
++mtk_wifi_firmware_parse(const uint8_t *image, size_t length,
++    struct mtk_wifi_firmware *output)
++{
++    struct mtk_wifi_firmware result = {0};
++    const uint8_t *common;
++    size_t common_offset, table_bytes, cursor = 0, i;
++
++    if (!image || !output || length > UINT32_MAX)
++        return MTK_WIFI_FIRMWARE_ARGUMENT;
++    if (length < MTK_WIFI_COMMON_TAILER_BYTES)
++        return MTK_WIFI_FIRMWARE_TRUNCATED;
++    common_offset = length - MTK_WIFI_COMMON_TAILER_BYTES;
++    common = image + common_offset;
++    if (common[3] != 2 || common[4] > 1)
++        return MTK_WIFI_FIRMWARE_UNSUPPORTED;
++    if (!common[2] || common[2] > MTK_WIFI_MAX_REGIONS)
++        return MTK_WIFI_FIRMWARE_FORMAT;
++    table_bytes = (size_t)common[2] * MTK_WIFI_REGION_TAILER_BYTES;
++    if (table_bytes > common_offset)
++        return MTK_WIFI_FIRMWARE_TRUNCATED;
++    result.tailer_offset = common_offset - table_bytes;
++
++    for (i = 0; i < common[2]; i++) {
++        const uint8_t *descriptor = image + result.tailer_offset +
++            i * MTK_WIFI_REGION_TAILER_BYTES;
++        struct mtk_wifi_region *region = &result.regions[i];
++        region->unchecked_crc = read_le32(descriptor);
++        region->destination = read_le32(descriptor + 16);
++        region->length = read_le32(descriptor + 20);
++        region->features = descriptor[24];
++        /* bits0..4: encryption, key index, compression, encryption mode.
++         * Even inconsistent key/mode-only flags must not silently pass. */
++        if ((region->features & 0x1fu) || read_le32(descriptor + 4) ||
++            read_le32(descriptor + 8))
++            return MTK_WIFI_FIRMWARE_UNSUPPORTED;
++        if (!region->length)
++            return MTK_WIFI_FIRMWARE_FORMAT;
++        if (region->length > result.tailer_offset - cursor)
++            return MTK_WIFI_FIRMWARE_RANGE;
++        /* A destination's final byte must fit the firmware's 32-bit space. */
++        if (region->length - 1u > UINT32_MAX - region->destination)
++            return MTK_WIFI_FIRMWARE_RANGE;
++        if (region->features & MTK_WIFI_FEATURE_EMI) {
++            /* Vendor masks with 0x00ffffff. Reject unrepresentable aliases
++             * instead of silently dropping an unexpected address prefix. */
++            if ((region->destination >> 24) != 0xf0u)
++                return MTK_WIFI_FIRMWARE_FORMAT;
++            region->emi_offset = region->destination & 0x00ffffffu;
++            if (region->length > 0x01000000u - region->emi_offset)
++                return MTK_WIFI_FIRMWARE_RANGE;
++        }
++        region->file_offset = cursor;
++        region->data = image + cursor;
++        /* This advance includes NOT_DOWNLOAD regions, matching SOC7's loop. */
++        cursor += region->length;
++    }
++    result.payload_bytes = cursor;
++    if (cursor != result.tailer_offset) {
++        if (!common[4])
++            return MTK_WIFI_FIRMWARE_FORMAT;
++        result.release_info = image + cursor;
++        result.release_info_bytes = result.tailer_offset - cursor;
++    }
++    result.chip_info = common[0];
++    result.eco_code = common[1];
++    result.region_count = common[2];
++    result.format_version = common[3];
++    result.format_flag = common[4];
++    for (i = 0; i < sizeof(result.ram_version); i++)
++        result.ram_version[i] = common[7 + i];
++    for (i = 0; i < sizeof(result.build_date); i++)
++        result.build_date[i] = common[17 + i];
++    result.unchecked_crc = read_le32(common + 32);
++    *output = result;
++    return MTK_WIFI_FIRMWARE_OK;
++}
++
++int
++mtk_wifi_rom_emi_parse(const uint8_t *image, size_t length,
++    struct mtk_wifi_rom_emi *output)
++{
++    struct mtk_wifi_rom_emi result = {0};
++    size_t i;
++
++    if (!image || !output || length > UINT32_MAX)
++        return MTK_WIFI_FIRMWARE_ARGUMENT;
++    if (length <= MTK_WIFI_ROM_EMI_HEADER_BYTES)
++        return MTK_WIFI_FIRMWARE_TRUNCATED;
++    result.firmware_address = read_le32(image + 24);
++    if ((result.firmware_address >> 24) != 0xf0u)
++        return MTK_WIFI_FIRMWARE_FORMAT;
++    result.emi_offset = result.firmware_address & 0x00ffffffu;
++    result.payload_bytes = length - MTK_WIFI_ROM_EMI_HEADER_BYTES;
++    if (result.payload_bytes > 0x01000000u - result.emi_offset)
++        return MTK_WIFI_FIRMWARE_RANGE;
++    result.payload = image + MTK_WIFI_ROM_EMI_HEADER_BYTES;
++    result.patch_type = read_le32(image + 28);
++    for (i = 0; i < sizeof(result.datetime); i++)
++        result.datetime[i] = image[i];
++    for (i = 0; i < sizeof(result.platform); i++)
++        result.platform[i] = image[16 + i];
++    for (i = 0; i < sizeof(result.hardware_version); i++) {
++        result.hardware_version[i] = image[20 + i];
++        result.software_version[i] = image[22 + i];
++    }
++    for (i = 0; i < sizeof(result.unchecked_crc); i++)
++        result.unchecked_crc[i] = image[32 + i];
++    *output = result;
++    return MTK_WIFI_FIRMWARE_OK;
++}
+--- /dev/null
++++ b/bsd/dev/mtk_wifi_firmware.h
+@@ -0,0 +1,91 @@
++#ifndef SWEET_MTK_WIFI_FIRMWARE_H
++#define SWEET_MTK_WIFI_FIRMWARE_H
++
++#include <stddef.h>
++#include <stdint.h>
++
++#define MTK_WIFI_COMMON_TAILER_BYTES 36u
++#define MTK_WIFI_REGION_TAILER_BYTES 40u
++#define MTK_WIFI_MAX_REGIONS 10u
++#define MTK_WIFI_ROM_EMI_HEADER_BYTES 48u
++
++/* On-disk feature bits, not DOWNLOAD_CONFIG command bits. */
++#define MTK_WIFI_FEATURE_RAM_ENTRY 0x20u
++#define MTK_WIFI_FEATURE_NOT_DOWNLOAD 0x40u
++#define MTK_WIFI_FEATURE_EMI 0x80u
++
++enum mtk_wifi_firmware_result {
++    MTK_WIFI_FIRMWARE_OK = 0,
++    MTK_WIFI_FIRMWARE_ARGUMENT = -1,
++    MTK_WIFI_FIRMWARE_TRUNCATED = -2,
++    MTK_WIFI_FIRMWARE_FORMAT = -3,
++    MTK_WIFI_FIRMWARE_UNSUPPORTED = -4,
++    MTK_WIFI_FIRMWARE_RANGE = -5
++};
++
++struct mtk_wifi_region {
++    const uint8_t *data;       /* Borrowed, consecutive bytes in the input. */
++    size_t file_offset;
++    uint32_t length;
++    uint32_t destination;     /* Firmware address; NEVER an AP physical PA. */
++    uint32_t emi_offset;      /* Low 24 bits, valid only with FEATURE_EMI. */
++    uint32_t unchecked_crc;   /* Raw descriptor field; no CRC is verified. */
++    uint8_t features;
++};
++
++struct mtk_wifi_firmware {
++    struct mtk_wifi_region regions[MTK_WIFI_MAX_REGIONS];
++    size_t payload_bytes;
++    size_t tailer_offset;
++    /* Optional gap between payloads and region tailers. Release-info TLVs
++     * remain opaque, bounded bytes; do not print them as a C string. */
++    const uint8_t *release_info;
++    size_t release_info_bytes;
++    uint32_t unchecked_crc;   /* Raw common field, not authentication. */
++    uint8_t chip_info;
++    uint8_t eco_code;         /* Raw file value; vendor logs eco_code + 1. */
++    uint8_t region_count;
++    uint8_t format_version;
++    uint8_t format_flag;
++    uint8_t ram_version[10];  /* Fixed-width bytes, not NUL-terminated. */
++    uint8_t build_date[15];
++};
++
++struct mtk_wifi_rom_emi {
++    const uint8_t *payload;   /* All input bytes after the single 48B header. */
++    size_t payload_bytes;
++    uint32_t firmware_address;
++    uint32_t emi_offset;
++    uint32_t patch_type;
++    uint8_t datetime[16];     /* Fixed-width bytes, not C strings. */
++    uint8_t platform[4];
++    uint8_t hardware_version[2];
++    uint8_t software_version[2];
++    uint8_t unchecked_crc[16];
++};
++
++/* Parse the SOC7 Connac normal RAM-code layout (common format version 2).
++ * No allocation, file IO, mapping, DMA, commands or firmware selection.
++ * Encryption/key/mode bits, compressed images, and nonzero decompression
++ * size/block parameters are unsupported. This does not parse legacy Harvard
++ * tailers, ROM patches/scatter descriptors or implement scatter transport.
++ * NOT_DOWNLOAD regions still consume file bytes, as in the vendor loader.
++ * Output is untouched on failure. Input must reference length immutable bytes
++ * and must remain alive while its borrowed pointers are used.
++ * Success establishes bounded metadata only: no checksums/authentication,
++ * current chip/ECO compatibility, destination authorization, EMI allocation,
++ * current PA/remap/MPU state or controller readiness is established.
++ */
++int mtk_wifi_firmware_parse(const uint8_t *, size_t,
++    struct mtk_wifi_firmware *);
++
++/* Explicit SOC7 MCU ROM EMI format, distinct from Connac tailers and the BT
++ * checksum wrapper. SOC7 uses the complete file length minus 48 for payload;
++ * it separately writes a 16B date code, not a second concatenated section.
++ * The same metadata-only/borrowed-pointer/failure contract applies. The owner
++ * must validate this complete payload against its board-specific EMI window.
++ */
++int mtk_wifi_rom_emi_parse(const uint8_t *, size_t,
++    struct mtk_wifi_rom_emi *);
++
++#endif

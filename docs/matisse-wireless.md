@@ -180,8 +180,21 @@ DMA 内存分配、IRQ、时钟和所有权状态机仍需后续硬件接入。
   不在错误载荷中搜索新帧。
 - `xnu/wireless/mtk_bt_firmware.{c,h}`：纯内存 EMI 头及校验验证，
   不分配 DMA、不映射物理地址、不复制到设备。
+- `xnu/wireless/mtk_btif_pio.{c,h}`：由调用者注入 I/O 的预算受限
+  传输核心，TX 按 FIFO 状态最多写 16／8 字节，RX 每字节重查
+  IIR 并交给 H4 重组。保存确认完成的字节数；I/O 或帧错误锁定
+  整个会话，禁止重放完成状态未知的字节。它不配置电源、时钟、
+  DMA 或映射；调用者必须先证明 ROM、时钟、ownership、PIO 模式
+  和 IRQ 前提。
+- `xnu/wireless/mtk_wifi_firmware.{c,h}`：分别解析 Connac v2 的
+  36 字节公共尾部、40 字节区域描述和 SOC7 WMMCU 的单个 48 字节头。
+  限制区域数、文件边界和 32 位目的地址，拒绝加密与压缩；保留
+  NOT_DOWNLOAD 占用文件字节的语义。CRC 和 ECO 只是原始元数据。
 - `xnu/patches/0217-matisse-wireless-foundation.patch`：构建和平台入口
   接入；规范源码保存在 `xnu/wireless/`。
+- `xnu/patches/0218-matisse-wireless-transport-metadata.patch`：接入
+  PIO 与 Wi-Fi 解析器的构建，不增加启动入口或启用硬件；不改变
+  已冻结的 2601 镜像。
 
 AP gates open 只能说明这三个 AP 寄存器的快照符合条件；不能说明
 Conninfra off-domain 时钟或固件有效。原厂可读性检查需要重置时钟
@@ -190,6 +203,23 @@ ASan/UBSan 测试通过，覆盖分片、合包、截断、错误锁定、ISO、
 超长帧、校验跨符号位、地址和窗口溢出；两个 C 文件通过 iOS16
 arm64 单文件交叉编译。完整内核构建、总测试数和实机结果以
 `NOTES.md` 最新交接为准；本节不声称已启动无线硬件。
+
+Wi-Fi 解析器另有 8 项实际 C ASan/UBSan 测试及 iOS16 arm64 单文件
+编译验证。4 份普通／`_t` RAM 与 WMMCU 缓存固件解析通过。
+普通 `_t` 固件的三个非 EMI 区域之后，是 EMI 偏移 `0x4ad400`
+长度 `0xb64c0` 和偏移 `0x5f2400` 长度 `0x47ae0` 的两个区域。
+WMMCU payload 是文件除去头部后的全部 479,632 字节，偏移
+`0x380000`；原厂另写 16 字节日期到 `0x4954e0`，并非第二段固件。
+完整元数据与固定参考哈希见忽略目录 `wifi-firmware-audit.json`。
+这些地址仍是固件地址或 EMI 偏移，不能作为 AP 物理地址使用；
+解析成功也不授予写入权限，不验证 CRC、当前 ECO 或下载传输。
+
+BTIF PIO 另有 7 项实际 C ASan/UBSan 测试，包括全部 26 个 TX 和
+22 个 RX I/O 故障点、部分传输、错误锁定、H4 分片、IIR 持续置位
+时的预算，以及 TEMT 排空检查。PIO 与 Wi-Fi 新增代码均通过严格
+arm64 单文件编译和独立复核；共 43 项定向测试通过。
+含 0218 的隔离 2602 完整本机内核构建成功，并核对新增符号；
+没有制作或启动 2602 boot 镜像。待确认的上机诊断仍是原始 2601。
 
 ## 已冻结的 2601 诊断镜像
 
