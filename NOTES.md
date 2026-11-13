@@ -467,6 +467,42 @@ PMIF transport milestone (offline; no device operation):
   not prove PMIF ownership, permission, error attribution, PMIC state or wireless
   readiness; current device remains Recovery with 2605 restore already complete.
 
+Corrected2607 preparation and image-identity guard (offline after2606restored):
+- Commits25ecea4 core/a395591snapshot; c1fe8b6 records2606packagingmistake.
+  Frozen image66394dfa stilloldcore/build2605; nofreshPMIFhardwareevidence.
+  Independentimage+saved-evidence review confirmall10segmentsoldkernel,
+  buildmarker2605, wireless15byteidentical, onecounterbytechanged/staleconsole.
+  Reports independent2606-image-results-review.json SHA256
+  1c6cf2e9e556a6e3dc035519fc097926d08a22399f9b2caf031776967964af80;
+  wireless2606-trial/conn-ap/independent2606-evidence-review.json SHA256
+  eb0e42dcc9febdc87ed21b46a3f4690558d61ddd58a0faf05d275735dbc9e2a1.
+- Newhost tool tools/matisse-wireless-verify.py bindsactualCLTbuildroot fixed
+  fakeroot/System/Library/Kernels/kernel.development.sweet, nevermanifestor
+  arbitrarykernelpath.15canonicalfiles+UFSsourceID+exactADT/cmdline andentire
+  embeddedpayload regenerated/bytecompared. Actualwrong2606rejected(exit1);
+  correct2607passes.15syntheticMachO/ADTtests pass, plus5embed tests; all140
+  wirelesstests pass. TooldoesNOTprove linkedID/shimload/ramdisk/signature;
+  these remainseparate independentmachinecode/fullrepackchecks.
+- IsolatednativeCLT2607makeinstall exit0, actualkernel16824848B SHA256
+  c76adf9cd3b11bf0e8ca678a9b0b7a11d45de3dff67d2e92577b4de482e97248.
+ 15canonicalfilesexact; sourcechangesvsnative2606onlyUFSbuildID2607.
+  IndependentdirectARM64decode verifiesmark99movw1#2607/BLsweet_mark then
+  BLSweetWirelessStart; tenPMIFtablePAs exact; zeroB/BLcallersnewPMIFcore.
+- Correctedimage matisse-wireless2607.img7106560B SHA256
+  fbed473b623d9be6100c1b3623faad72967e36794b1d34a0526083e7815160e4;
+  payload16826752B SHAe6aa8f1ef6d5a3ff4a7957b8a8be6a700a3b0febbb9a1af1a3c61f4dc644ecc9.
+  Buildscriptbindsactualinstalled+linkedkernel equality,sourcecopyequality,
+  refusesexistingdifferentfrozenkernel; finalguardcheckTrue. Baseline2603
+  repackedbyteexact, frozen2317shim/manualfastboot/rootro retained.
+- Runnerwireless2607-run-once.py SHA256
+  643b0fcb6b5ec67e4d500e16fd5a2d906a9f42bade8734bfd87288bfcda0a5c1;
+  predictedfulltrialpartitiond6605caec91ce8e444c657370a273d779f6ca0fb98da1c3157f4a6e862cf7be9.
+  Sharedlock/Recoveryidentity/slot/geometry/unmounteduserdata/exactbaseline,
+  journal-beforewrite/readback/full64MiBrestore. No2607run, freshimageapproval
+  stillpending. Readonlypreflight2607exit0; currentfullbackupSHAc4b70daf...ec707d8.
+- Frozenold2606evidence andnew2607manifests/logs remainignored. NoCIrun:
+  forkActionsdisabled/priorHTTP422. NoPMIFcommand/radio/firmwarewrites.
+
 NEXT offline: establish actual PMIC selector/mode/enable/settling/ownership and
 clock26/52MHz/provider/security backend contracts (currentRCbit0=1 proven2605),
 then implement and test

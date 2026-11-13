@@ -480,6 +480,27 @@ wrapper，没有接入 PMIF 命令核心，也没有设备操作。
 访问失败。旧镜像、脚本和原始证据保留，后续候选将绑定真实构建输出并逐段
 验证镜像 payload，使用新的 build ID 2607。
 
+## 镜像身份核验与修正候选 2607
+
+新增主机工具 `tools/matisse-wireless-verify.py`，只接受实际 CLT 构建目录，
+固定读取其中 `fakeroot/System/Library/Kernels/kernel.development.sweet`；
+没有任意 `--kernel` 或 manifest 输入。工具核对 15 个规范源码副本、UFS
+显式 build ID、精确 ADT/命令行，以及从镜像直接解出的完整 SWEETAPP payload。
+它用实际构建内核重新生成 payload，逐字节比较，覆盖所有加载段、段表、ADT
+和启动参数。错误的 2606 镜像会被拒绝；15 项合成 Mach-O/ADT 测试通过。
+
+此工具验证 payload 身份；linked build-ID 指令、冻结 shim 的实际加载位置、
+重链接、ramdisk 和 signature 仍由独立复核确认，不能用源码 define 代替机器码。
+修正的 2607 已完成本机 CLT `make install`，内核 16,824,848 字节，SHA256
+`c76adf9cd3b11bf0e8ca678a9b0b7a11d45de3dff67d2e92577b4de482e97248`。
+构建树与新快照实现一致，UFS mark99 指令中的实际立即数为 `0x2607`。
+
+修正镜像为 `matisse-wireless2607.img`，7,106,560 字节，SHA256
+`fbed473b623d9be6100c1b3623faad72967e36794b1d34a0526083e7815160e4`。
+完整 payload 与实际 2607 构建产物、ADT、命令行一致；基线 2603 重新打包
+字节一致。只读预检确认设备仍为 Recovery、`boot_a` 与完整备份一致。
+2607 还未试机；2606 的授权只对应旧哈希，修正镜像须另行具体确认。
+
 ## 下一步与验收点
 
 1. 2603 已取得 AP 三寄存器值并确认 host gates blocked (`blockers=0x2f`)；
