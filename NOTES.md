@@ -50,7 +50,7 @@ Device is in Recovery. Mesa2522 b70d...801a is retained; old25f1 cannot assume
 its original2521 Mesa baseline. This approval is consumed; no later25f1/2601
 or rebuilt Mesa write is authorized. GPU analysis/results below.
 
-## WIRELESS PORT 2026-11-13: POWER CORE COMPLETE; 2603 AP GATES BLOCKED
+## WIRELESS PORT 2026-11-13: 2605 RC READY; POWER BACKEND MISSING
 
 User requested WLAN and Bluetooth porting. Actual target is matisse/MT6983.
 Implemented shared AP-only CONNSYS gate capture (3 reads, no CONN mapping or
@@ -313,6 +313,36 @@ Offline power transaction core completed and committed8b303e9:
   build2604-final.log, tests2604-final.log under ignored wireless directory.
 - No device query/write/boot/radio action in this implementation milestone.
   Latest shared-device state at top of NOTES remains authoritative.
+
+2605 RC-only candidate prepared; source committedb0bdfd5/660ec3a.
+Current human explicitly said continue/device may be flashed; this authorizes
+this next wireless temporaryboot_a+existingdiagnostic-tail trial and complete
+64MiB restoration. It does not authorize root erase/install or PMIC/radio/
+firmware power writes. Old2603 approval is not reused.
+- sweetconnrc=1 after exactboard, successful3APreads and fullAPcleanup maps
+  AP0x1c00c000+16KiB, reads only0x1c00d004, unmaps. bit0 identifies current
+  RC/legacy branch only; no26/52MHz/rails/owner/firmware readiness inferred.
+  Independent markers457..461 ABI1; prior450..456 unchanged. NoPMIF call.
+-92/92 targeted tests pass, incl7new actualC sanitizerRC wrapper cases and
+  10new decoder cases; independent source/test/patch review passes.13canonical
+  files match isolated2605 tree. FullnativeCLT makeinstall exit0; noCI run.
+- kernel2605.development.sweet16808136B SHA256
+  d2c18b3fb1a5d3cfeabfaa99ad0b43500bc0c6fcbbedd383c0095db2b0d446fe.
+  Actual UFS buildID0x2605; GPU/platform/SPMI unchanged from frozen2604.
+- matisse-wireless2605.img7106560B SHA256
+  d7588052cbd0bb61a31cc5ff1d70c60b5d6d12bb477b666f232d23526439f67d.
+  Frozen2317/2603 baseline reproduced byte-exact before loader-length rebuild;
+  rootro/GPU+touch+keys+USB+batteryoff, sweetconn1/sweetconnrc1. Noautorecovery:
+  user must returnPower+VolumeDown after~30s. Existingdiagnostictailwrites only.
+- wireless2605-run-once.py SHA256
+  c7915e08cf5a9dc0ef487349421137b49ecebfc00b2b3dd933d6d0b7e31b5a3c.
+  Predicted fullboot_a7605cb99337c818199060bc5ac59b9d23bf96112f5d1b19b9fb71834a5abc98a;
+  full64MiB backup/restorationc4b70daf...ec707d8, unchanged. Runnerholds shared
+  lock and rechecksRecovery/slot/geometry/unmounteduserdata/baseline beforewrite.
+- Read-only preflight exit0; liveRecoveryboot_a matchedfullbackup. Image/runner
+  independent review pending. NO2605 trial/write yet at this preparation point.
+  Artifacts trial2605-manifest.json, kernel2605-manifest.json,
+  build2605-{final,image}.log, preflight2605.log, tests2605-final.log ignored.
 
 NEXT offline: establish actual PMIC selector/mode/enable/settling/ownership and
 clock RC/LG+26/52MHz/provider/security backend contracts, then implement and test
