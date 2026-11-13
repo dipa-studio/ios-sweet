@@ -1,5 +1,30 @@
 # iOS 16 on sweet (Redmi Note 10 Pro, SM7150) - working notes
-## ACTIVE WIRELESS2609 COMPLETE: SIX SID4 RAW FIELDS, LOCAL BUILD ONLY
+## ACTIVE WIRELESS2609 RESTORED; CONTINUED DEVICE TESTING AUTHORIZED
+
+Human approved exact2609 image490bfbd1. Runner exited0; manual fastboot91.68s,
+full64MiB boot_a restored; journalcomplete-restored-Recovery/pendingfalse.
+Separate Recovery root adb exec-out read67108864B at2026-11-13T12:51:11.512442Z
+hostSHA matches complete backup c4b70dafb0b8a69ce59f6a246c7bab5412827c80306dde6113cc483b9ec707d8.
+New161marks/build0x2609, survey107records contiguous17..123, completed6/6;
+SID4 1bcd=00,1f2c=0c,1bd1=00,1d07=00,1b3f=04,1d0b=00. Eachflags7ffffff,
+initial8441/response2844d/final8441,1+1poll,normalCLR; allrawUNVALIDATED.
+APstillblocked2f/RC104014e5; noPMICtarget/rail/clock/MPU/firmwarewrite.
+Only783tailbyteschanged,allfinal4KiB; consoleidenticalstale2523. Recovery,
+Mesa2523retained. Root saved-file review31checksPASS, reportSHA
+ad0a5503ac0af7a74268c32c594a4b4edde4413fbd1e8877d79fea619a0bb294.
+Artifacts ignoredtrial2609-{manifest,results}.json andwireless2609-trial/conn-ap/.
+Localonly userpreference; noCIrun. Sourcecommit63a6539 (old5d46d7f wasamended).
+
+Latest human instruction after this result: continue substantial work, device
+online, tests may run anytime; do not stop for confirmation at every small step.
+This authorizes continued bounded temporary device bring-up tests within this
+wireless task, with complete backup restoration after each trial. Preserve
+bootloaders/recovery/modem/persist/GPT/backups; not permission to erase unrelated
+partitions. Next follow actual vendor common-power/provider sequence, prepare
+and locally validate a concrete candidate, then test under this authorization.
+Record actual electrical/permission unknowns rather than fabricate proof bits.
+
+## HISTORICAL WIRELESS2609 PREPARATION: LOCAL BUILD COMPLETE
 
 2026-11-13: user requested local build; no CI dispatch and no device write.
 Added fixed six-target SID4 survey beside frozen2608 SID9 probe and strict reader.
@@ -30,8 +55,8 @@ variants are all rejected (`survey2609-preparation/mutation-results.json`).
 Packaging verifier passes with 21 canonical wireless C/H sources;
 `review2609-linked.json` directly checks patch application, installed==linked
 Mach-O, build marker `0x2609`, exact survey call chain, fixed commands and
-baseline table. No CI run ID. No trial approval requested or consumed.
-Changes committed locally as `5d46d7f` (`wireless: add fixed SID4 PMIF survey`).
+baseline table. No CI run ID. This preparation preceded the approved trial above.
+Changes committed locally as `63a6539` (`wireless: add fixed SID4 PMIF survey`).
 
 Next: use this concrete candidate for a separate user-approved temporary boot,
 only after reviewing the read-only preflight and restore plan. If run, six raw
