@@ -370,6 +370,17 @@ firmware power writes. Old2603 approval is not reused.
   Artifacts trial2605-{manifest,results}.json, kernel2605-manifest.json,
   build2605-{final,image}.log, preflight2605.log, tests2605-final.log ignored.
 
+Provider audit follow-up (offline, no device): cached MT6363 provider source and
+extracted module match fields: VRFIO18 EN/LP0x1bcd bits0/1, VOSEL0x1f2c,
+monitor0x1bd1; VCN13 EN/LP0x1d07 bits0/1, VOSEL0x1b3f, monitor0x1d0b.
+Its VCN13 table is 0.9/1.0/1.1/1.2/1.3/1.7/1.8/1.81V; no1.35V. Production
+conninfra consumer requests1350000..1350000 then ignores set_voltage return,
+continues mode/enable. Do not turn reference consumer request into an XNU
+selector write. VOCAL metadata is not a proven fine-adjust path. Evidence and
+reproducible verify-evidence.py are ignored under
+research/matisse/20261113-wireless/provider-register-audit/mt6363/;
+physical voltage, current PMIF ownership/permissions and settling remain unknown.
+
 NEXT offline: establish actual PMIC selector/mode/enable/settling/ownership and
 clock26/52MHz/provider/security backend contracts (currentRCbit0=1 proven2605),
 then implement and test
