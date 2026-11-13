@@ -1,4 +1,18 @@
 # iOS 16 on sweet (Redmi Note 10 Pro, SM7150) - working notes
+## SHARED DEVICE STATE 2026-11-13: 2522 COMPLETE; RECOVERY RESTORED
+
+Human approved the exact2522 Mesa install+trial/full boot_a restoration.
+Root install and boot runner both exited0. Mesa2522 remains installed;161/161
+root delta runs read back and full16GiB pre-boot after SHA5284e583...714fd0
+matched. Runtime UI writes may have changed root metadata since then.
+Trial reached fastboot at228.14s; complete64MiB boot_a restored, journal
+complete-restored-Recovery/restore_pending=false. Independent read-only adb
+hash at2026-11-13T07:08:18Z again matched complete backup SHA256
+c4b70dafb0b8a69ce59f6a246c7bab5412827c80306dde6113cc483b9ec707d8.
+Device is in Recovery. Mesa2522 b70d...801a is retained; old25f1 cannot assume
+its original2521 Mesa baseline. This approval is consumed; no later25f1/2601
+or rebuilt Mesa write is authorized. GPU analysis/results below.
+
 ## WIRELESS PORT 2026-11-13: 2601 REVIEWED; AWAIT EXACT TRIAL APPROVAL
 
 User requested WLAN and Bluetooth porting. Actual target is matisse/MT6983.
@@ -190,7 +204,49 @@ sweetfb_hold_us=14500 sweetfb_lead=300` in later GPU images.52 tests pass.
 Trial completed with full64MiB boot_a restoration independently verified.
 Details/hashes under DISPLAY COMPLETE below. No new write is authorized.
 
-## >>> GPU PERFORMANCE 2026-11-13: 2522 READY; BOTH READ-ONLY PREFLIGHTS PASS; AWAIT NEW TRIAL APPROVAL <<<
+## >>> GPU PERFORMANCE 2026-11-13: 2522 COMPLETE; FENCE ERROR FIX VERIFIED; NO FRAME SPEEDUP ESTABLISHED <<<
+
+Current human answered “可以” to the concrete2522 request: install+retain the
+frozen GPU library, temporarily write2522 boot_a, test, then restore the full
+boot_a backup. This authorizes ONLY root delta244cf25e...01b8bc and image
+1a18e42d...e838fe8/restoration c4b70daf...ec707d8. Both reviewed runner hashes
+and frozen artifacts rechecked; one Recovery matisse/slot_a and full boot_a
+baseline verified again; no competing device runner observed before execution.
+Root installation completed, runner exit0:161/161 runs read back and full
+after5284e583...714fd0 matched; write_pending=false. New Mesa remains installed.
+Exact boot image/full partition readback matched. Runner exited0; fastboot
+observed at228.14s, full64MiB restore verified, status complete-restored-Recovery
+and restore_pending=false. Independent full boot_a hash over pinned adb
+matched backup again at2026-11-13T07:08:18Z; record in
+`gpu-perf2522-audit/independent-boot-a-readback2522.json`.
+User feedback during trial: “没有应用”; benchmark execution/visibility NOT
+verified. Install manifests prove full SweetGPUBench tree persisted into2522;
+display name “GPU 基准”, strict signature/dependencies pass. Copying the app
+did not establish LaunchServices registration/icon visibility. Investigate
+registration/launch before using this app as a device benchmark.
+
+Fresh2522 console SHA985cd23183a4954b2aadc9259f63693e43be690f88b0ad99118782896a40538f;
+954 timeline/85 detailed frames, final ready1/submits20247/failures0. Latest
+cumulative20200 wait avg327us/max4934 (2521:13800 avg335/max5950), submit avg4us.
+No classified GPU fault/nonzero GPU return/panic. Generic MESA export failed
+1340->0; separate DMA_BUF_IOCTL_EXPORT_SYNC_FILE failures16->17 remain.
+Only common full signature with>=3 samples each:65calls/6draws/12triangles/
+1clear/copied0/in_place1, n8->9; frame median4499.5->4577us (+1.72%), final
+wait1142->1188us. NO frame speedup established; small samples, different work
+and corrected completion semantics prevent isolated attribution or FPS claim.
+Exact full cmdline differs only sweettrial; runtime vendor1/hold14500/syncswap1
+and DVFS off checked. Final display active/idle/cmd_done1135/1135/1135,
+TE1135 hits/0miss, underrun/truncation/syncswap timeout0; invalid swap surface
+5 in both. No new user confirmation of visual tearing/freeze behavior.
+Offline comparator exit0;15 validation checks pass, SHA689a7dd9...468ee4.
+Evidence gpu-perf2522-audit/{comparison2522.json,analysis2522-review.json,
+compare2522-validation.json}; docs/matisse-gpu-performance.md updated.
+
+NEXT: verify “GPU 基准” app registration/icon/launch and obtain a fixed-scene
+completed-work measurement. A separately reviewed candidate can incorporate
+transport2d27cff, which frozen2522 explicitly omits. Preserve2518 display
+configuration. No further device write/trial is authorized. Do not reuse this
+consumed approval for25f1,2601 or rebuilt Mesa.
 
 Current work: user requested continued GPU optimization. Actual2521 artifacts
 show the previous trial completed although the handoff below was stale. Trial
@@ -201,7 +257,8 @@ rechecked that complete hash over adb in Recovery (matisse/slot_a/root).
 Root-delta journal complete-verified-no-reboot/write_pending=false: all91 runs
 installed and full16GiB hash f94e8143...db25 verified BEFORE UI boot. Mesa2521
 and SweetGPUBench remain installed; app execution/benchmark still unverified.
-No new partition write is authorized by this optimization request.
+The original optimization request alone did not authorize partition writes;
+the later explicit2522 confirmation above now authorizes this exact trial.
 
 Fresh2521 log identity confirms exact2521 boot args including2518 visual fix.
 629 timeline/69 detailed frames;13,800 submits avg4us and waits avg335us,
@@ -256,7 +313,7 @@ Frozen artifacts under research/matisse/20261109-resident-gpu/ (ignored):
   df65b68759869680ad948eaf47aa3bc8b0d5193d77cec0765777bd15d406c8df.
 - gpu-perf2522-audit/{kernel2522-manifest.json,trial2522-manifest.json,
   mesa2522/manifest.json,build-kernel-final.log,build-mesa-final.log,
-  build2522-args.json,build-image-final.log}. No new hardware result.
+  build2522-args.json,build-image-final.log}. Completed hardware result above.
 New2522 builder changes17 allowlist IDs in a COPY of2521 builder; original
 untouched. Same syncswap1/vendor1/hold14500/lead300/native60/gpuasync1/DVFSoff.
 
@@ -277,18 +334,13 @@ Original shared device-run.lock used by snapshot/root/boot runners.
 Boot runner requires exact reviewed manifest/root-after SHA and completed
 same-device apply journal, rehashes full root before writing boot_a, fails
 on trial error/return timeout after restoration. Independently reviewed.
-Root/boot runners have NOT executed their write modes; no apply journal or
-boot trial journal exists. Exact commands/scripts/manifests and preflight
-logs are frozen in audit directory. No2522 hardware/FPS result.
-
-Next step requires fresh human confirmation under AGENTS.md (2521 approval
-was consumed): (1) install reviewed2522 Mesa delta into existing userdata;
-(2) temporary boot_a image1a18e42d...e838fe8 trial, then restore+independently
-verify full64MiB c4b70daf...ec707d8 backup. This retains the new Mesa library;
-later library rollback after UI requires a FRESH root snapshot/file edit,
-never reversal of old HFS metadata blocks. No GPT/other partition changes.
-Keep this2522 GPU trial separate from the other chat's25f1 UI diagnostic and
-wireless2601 candidates. No2522 install/boot write is yet authorized.
+Historical preparation above was followed by the explicitly approved2522
+install/trial; both runners completed as recorded above. Exact commands,
+scripts/manifests/preflight logs and execution journals stay ignored locally.
+New Mesa is retained. Later library rollback after UI requires a FRESH root
+snapshot/file edit, never reversal of old HFS metadata blocks. No GPT or other
+partition changed. No new image/library/trial is authorized by this completed
+2522 approval. Keep separate from25f1 UI diagnostic and wireless2601.
 
 ### 2521 build and preparation record (completed trial above)
 
