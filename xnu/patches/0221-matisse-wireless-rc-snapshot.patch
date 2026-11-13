@@ -7,12 +7,12 @@
 +#define WIRELESS_RC_PAGE_PA 0x1c00c000u
 +#define WIRELESS_RC_CFG_PA 0x1c00d004u
  #define WIRELESS_VM_WIMG_IO 0x7u
- 
+
  /* Persist before the optional GPU/CSF report can exhaust the mark block.
 @@ -31,6 +33,18 @@
  #define WIRELESS_MARK_RESULT 455u
  #define WIRELESS_MARK_CLEANUP 456u
- 
+
 +/* Independent optional RC snapshot, ABI1. Keep the existing AP protocol
 + * unchanged. Current RC/LG selection only; this cannot establish frequency,
 + * rail state, ownership or CONN readiness. No PMIF command is issued.
@@ -63,7 +63,7 @@
 +    }
 +    sweet_mark(WIRELESS_RC_CLEANUP, 0, 0);
  }
- 
+
  static int
 @@ -146,5 +190,7 @@
          ml_io_unmap(maps.ap, WIRELESS_IO_PAGE);
