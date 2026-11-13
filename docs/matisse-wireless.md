@@ -606,7 +606,15 @@ err18=0、sbusy17=1。原始 RDATA 为 **`0x00000006`**，低字节 `0x06`、bit
 与备份一致，journal `restore_pending=false`。手机留在 Recovery，Mesa2523 保留。
 诊断尾部仅 329 字节变化，均在最终 4 KiB 标记区；前 4 MiB 及旧 2523 控制台
 不变。AP 阻塞仍 `0x2f`，未启动无线、加载固件或写 PMIC 供电。2608 许可已执行，
-下一镜像仍需单独确认。
+下一镜像仍需单独确认。保存证据的独立复核 35 项通过，报告
+`independent2608-results-review.json` SHA256
+`7582b18694069ea8ca9d16316f3f779442abc2a5a2bfed79390ba8025869a77b`。
+
+频率解释的后续离线核对仍有冲突：实际 clkbuf 与 conninfra 都读取同一个
+SID9 父 regmap 的 `0x07f4` bit0，没有取反；前者 bit0=0 打印 52 MHz，后者
+选择 26 MHz。实际 conninfra 还忽略 `regmap_read` 返回码，读取失败后的零值
+也可能被缓存并打印 26 MHz。因此历史 Android 的频率标签不能验证本次字节，
+当前继续保留原始 `0x06`，不指定物理频率。
 
 ## 下一步与验收点
 

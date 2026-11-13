@@ -13,7 +13,8 @@ APstillblocked2f,RC104014e5; norail/clock/MPU/IRQclear/firmware/targetwrite.
 All7mappingsreleased. Tail329changedbytes,alllast4KiB;consoleidenticalstale2523.
 DeviceRecovery/Mesa2523retained. Exact2608approvalexecuted; nofurtherimage/
 radio/PMIC/firmwarewriteauthorizedbythistrial. Evidenceignoredtrial2608-results.json
-andwireless2608-trial/conn-ap/. Independentsaved-resultsreviewpending.
+andwireless2608-trial/conn-ap/. Independentsaved-resultsreviewPASS35checks,
+report7582b186...5869a77b. Currentresultsdoccommite4ea551.
 
 ## SHARED DEVICE STATE: WIRELESS2607 COMPLETE/RESTORED; TEN PMIF AP WORDS CAPTURED
 
@@ -676,10 +677,33 @@ Historical2607 final review handoff (supersededbyactualtrialresults below):
   ismarks. aftermarksSHAd4fc448001e9cdbe553922b73318f445bc78e98c341f789f950b86aeba9b890d;
   aftertailSHAade14a5ed980e8710e3122b595d67704d823159c0ea2ed1428062beef9dc6f25.
 - Ignoredtrial2608-{manifest,results}.json/journal/raw/independent-restoration;
-  resultsindependentreviewpending. NoCIrun/noadditionaltests(resultonly);
+  independent2608-results-review.json SHA7582b18694069ea8ca9d16316f3f779442abc2a5a2bfed79390ba8025869a77b
+  passed35checks (directstructparse/hash/seq/STAfields/fullrestoration).
+  NoCIrun/noadditionaltests(resultonly);
   prior220tests+nativeCLTbuildpassed. Exact2608authorizationexecuted/restored,
   no furthercandidate/radio/targetwriteapproved. Nextusefulmeasurement isSID4
   sixrailfields underboundedrawsurvey, notfrequencyclaimfromDCXOlowbit alone.
+
+2608 post-result next-step handoff (offline only):
+- Providerfrequencyconflict remains: actualclkbuf/conninfra bothreadsameSID9
+  parentregmap07f4bit0withoutinvert, but0->52vs0->26. Actualconninfra
+  text15b98zeroesvalue;15c5cregmap_readrcignored;15c60usesvalue&1andcaches.
+  ThusoldAndroid26Mlabel isNOTsuccessfulPMICreadproof.393savedlogs lackpaired
+  samebootclkbufraw/07f4;DTbindingdoesnotresolvepolarity. Keepraw06/bit0zero.
+  Ignoredmt6685/clock2608-provider-review.json SHA0cddb890f154c17bdd333c905f645d973596c71cc5a220ef33caa2baa8f2143b;
+  clock-historical-log-dt-review.json SHAb5d94762db8b65a08963064ea6d65794f3e0f9c3ac881578e56fa7b2e5707d4c.
+- Nextimplementseparaterawsurveycore (freeze2608API), onebootstaticconsumed
+  session, fixedSID4sixaddresses{1bcd,1f2c,1bd1,1d07,1b3f,1d0b}. Oneglobal
+  100msdeadline/monotonicclock,256pollsperwait,oneACC/RDATA/CLR/finalidleper
+  fixedtarget; firstfailurestickyabortsremainingprefix,never6resetprobeobjects.
+  NoarbitrarytargetAPI/targetwrite/validityclaim. Boardreservationpermanent.
+- Criticalmarkbudget: header16+24N limits4096Bto170records. Sixold27record
+  copieswouldtruncate. Candidatemustsweetpmifdiag0/sweetpmifprobe0andnew
+  surveyonly; retainAP/RCbaseline54, proposed104surveyrecords=>158(total<=170).
+  NewABIwithTARGET(index,SID/address),per-targetevent/report,completedprefix+
+  terminalcleanup; rejectfailthenlater-target,partialreport,wrongconstants.
+  No2609source/image/trialcreated. Completeconcretereviewablecandidate before
+  requestingitsnewexactapproval. CurrentdeviceRecovery/restored2608.
 
 NEXT offline: establish actual PMIC selector/mode/enable/settling/ownership and
 clock26/52MHz/provider/security backend contracts (currentRCbit0=1 confirmed2607),
