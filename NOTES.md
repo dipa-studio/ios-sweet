@@ -252,10 +252,11 @@ Offline2603 implements the evidence fix; new patch0219:
   trial2603-manifest.json. Device dumps/firmware/IDs stay ignored.
 
 Read-only Recovery regulator inventory at2026-11-13T08:32:42Z found
-mt6363_vrfio18=1.8V, mt6363_vcn13=1.3V, mt6373_vant18=1.8V,
-mt6373_vcn33_1/2/3=3.3V all `disabled`, `num_users=0`; also mt6373_vrfio18_aif
-is disabled. This is Recovery Linux sysfs state only, not proof of XNU rail
-ownership/readiness. Live FDT maps `/consys@18000000` to MT6983 scpsys power
+mt6363_vrfio18 reports1.8V, mt6363_vcn13 reports1.3V, mt6373_vant18 reports1.8V,
+mt6373_vcn33_1/2/3 report3.3V, all `disabled`, `num_users=0`; also mt6373_vrfio18_aif
+is disabled. These voltages are Linux selector reports, not meter readings;
+num_users is a Linux count. This is Recovery Linux sysfs state only, not proof
+of XNU rail ownership/readiness. Live FDT maps `/consys@18000000` to MT6983 scpsys power
 controller; it declares no direct conninfra clocks or supplies. Historical
 Android log recorded 26MHz co-clock and successful `pm_runtime_get_sync`, and
 production conninfra.ko/Kbuild selects the runtime-PM/genpd backend. Generated
@@ -263,13 +264,32 @@ SPM code is fallback only; its timeout/error/rollback behavior is unsafe to
 copy. Full offline audit (59 fixed-reference files plus production module
 build/relocation evidence) is ignored at
 `research/matisse/20261113-wireless/conninfra-power-audit.md` and related
-`conninfra-power-audit.json`.
+`conninfra-power-audit.json`. Runtime backend proof is separately recorded in
+conninfra-power-path-evidence.{json,md}; JSON SHA256
+3925dab8fe604618a64d7db01d3806d2bbb24645cec51927d04c615eb81f025b.
+Kbuild, production module CALL26 relocations and historical success agree.
+Pinned genpd reference uses globalSPM0xf34/0xf38 BIT1, reverse alias clears
+with BUS_PROT_IGN; this differs from generatedSPM ACK/order. Current Recovery
+provider binary/binding still unverified, and Linux pm_runtime cannot be called
+from XNU. Use this to choose a new backend, not as proof of XNU power support.
 
-NEXT offline: audit actual production Conninfra power path, PMIC/clock-buffer,
-SPM/genpd control, protection sequencing and bounded error exits against pinned
-MT6983 sources. AP gates are currently blocked; do not access0x180.. or simply
-clear TX protection. Build and review the next concrete step before requesting
-any new device write. Current exact2603 trial is complete and restored.
+Offline board report and reproducible extraction saved at
+board-prerequisites/{board-prerequisites.json,make-report.py}; no raw dumps in git.
+Actual cached conninfra.cfg is17B co_clock_flag=1 plus2newlines. Live DT says
+tcxo_support=false; historical26MHz is not current frequency proof. Need RC/LG
+selection (candidate AP RC_CENTRAL_CFG1 0x1c00d004 bit0) and current26/52MHz
+(selection from MT6685 SID9/DCXO0x7f4 bit0) before board-specific power writes.
+PMIC provider register/selector/enable handshakes and ownership still unfinished;
+do not substitute the touch VRF18_AIF/VTP rails. Current caches declare no
+conninfra supply phandles; named regulator lookup is separate provider work.
+
+NEXT offline: implement an injected/no-MMIO Conninfra transaction model with
+explicit backend, clock/rail/owner prerequisites, bounded waits, first-error
+and uncertain-completion tracking. Port actual PMIC/provider behavior only
+after its handshake and current board controls are established. AP gates are
+blocked; do not simply clear TX protection or access0x180... Any next hardware
+candidate needs concrete build/review and separate user approval. Current exact
+2603 trial complete/restored; commits51568e9/fe981eb record results and audits.
 HOST_GATES_OPEN does NOT establish CONN off-domain clocks; vendor fresh clock
 detector+IP checks remain required. Conninfra power/clock/EMI, WFSYS WFDMA,
 BTIF/BGF hardware startup and iOS network/Bluetooth ABI remain unfinished.
