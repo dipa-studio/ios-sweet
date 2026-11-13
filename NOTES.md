@@ -1,4 +1,19 @@
 # iOS 16 on sweet (Redmi Note 10 Pro, SM7150) - working notes
+## SHARED DEVICE STATE: WIRELESS2607 COMPLETE/RESTORED; TEN PMIF AP WORDS CAPTURED
+
+Exactapproved2607 imagefbed473b trialcompleted runnerexit0, manualfastboot96.67s.
+Complete64MiBboot_a restored; complete-restored-Recovery/restore_pendingfalse.
+IndependentRecoveryadbexec-out2026-11-13T11:14:57.896648+00:00 read67108864B,
+hostSHAc4b70dafb0b8a69ce59f6a246c7bab5412827c80306dde6113cc483b9ec707d8.
+Fresh78marks/unique0x2607; AP+RC15 andnewPMIF24complete,valid3ff/reason0/unmap3.
+PMIF STA8441=fsm0/err180/sbusy0/done1/qfill0/qfree8/qempty1/qfull0/req0/en1.
+Rawonly: noPMIFtargetcommand or clock/rail/radio/firmwarewrite; APblockers2f,
+RC104014e5bit0=1. PMIFownership/permission/errorattribution remainunproven.
+Tenrawvalues inwirelesshandoffbelow/docs. Only310tailbyteschanged,allfinalmarks;
+consoleidenticalstale2523. DeviceRecovery/Mesa2523retained. Exactapprovalexecuted;
+no laterimage/PMIC/radio/firmwarewrite authorizedbythiscompletedtrial.
+Evidenceignoredtrial2607-results.json,wireless2607-trial/conn-ap/.
+
 ## SHARED DEVICE STATE: 2606 TRIAL RESTORED; WRONG KERNEL PACKAGED
 
 Exact approved image66394dfa trial completed; runnerexit0, manualfastboot116.21s.
@@ -518,6 +533,38 @@ Corrected2607 preparation and image-identity guard (offline after2606restored):
   freshreadonlypreflight2607PASS. Trial2607 NOTexecuted, nojournalcreated.
   Neednewexact2607imagefbed473b...815160e4 confirmation perAGENTSdestructive
   step rule; old66394dfa approval wasexecuted/restored, not reused.
+
+2607 actual trial results (exactcurrenthumanapproval, completed/restored):
+- Userreplied可以 toexactimagefbed473b; freshpreflight2607-approved andsource/
+  imageguardverify2607-approved bothPASS, runnerSHA643b0fcbunchanged. Fulltrial
+  boot_areadbackd6605cae...cf7be9 beforebootmatchedpredictedhash. Runnerexit0,
+  fastboot96.67s, complete64MiBbackuprestore/hash; pendingfalse,deviceRecovery.
+  IndependentRecoveryhostexecouthash at2026-11-13T11:14:57.896648+00:00 read
+  all67108864B matchedc4b70daf...ec707d8; no furtherwriteauthorizedbythistrial.
+- New78marks vsbefore54, uniquemark99build0x2607. AP/RC15completeandPMIF24
+  indices17..40complete: ABI1/mode1,map3,10orderedintent/value,valid3ff/reason0,
+  cleanup3. AllfiveAP/SPM/RC/PMIF/MSTmappingsreleased. NO PMIFtargetcommand.
+- Exact10rawvalues(PA=value):
+  1c015000=1,1c015024=1fbfff,1c015150=1ebfff,1c0153b8=1,1c0158a8=8441;
+  1c801004=0,1c801008=0,1c801010=1,1c8010fc=100018,1c0159b0=fdffffff.
+  STAfromfixeddebugfields:err18=0,sbusy17=0,done15=1,qfill14:11=0,
+  qfree10:7=8,qempty6=1,qfull5=0,req4=0,fsm3:1=0(IDLE),en0=1.
+  ThesearesequentialAPrawonly; doneisnotourcommand,err0/idleNOTpermission/
+  ownership/providerclock/errorattributionproof. Otherregisterbitmapsremainraw.
+- FreshAPvaluesstillPWR12/RXfe00fffe/TXfbfc1080/blockers2f,state2rc0valid7.
+  RC104014e5bit0=1currentRCbranch,noMHz/PMIC/rail/firmwareclaim. Rootro;
+  existingdiagnostictail310changedbytes confinedlast4KiB(first4194316,last4196168).
+  Earlier4MiBlogstoreunchanged,console395741B/SHA b1a220ab...ce291 identical
+  stale2523,total395986/flush76; freshwirelessevidenceisnew2607marks.
+- Independentsaved-evidence reviewPASS independent2607-results-review.json
+  SHAec26c1e96c198d48c078548daae7232d13cce495597e77256a726f80bd95cd3c;
+  aftermarksSHAa55ec11ec6360269b2cfeb092b266e4bc23ad01af6f731b20b146c908949b646,
+  aftertailSHAce27109446b13ca0094f6d4033d7ad01aaf9e84021dba5a3266bfc14a80f1969.
+  Alljournals/raw/serial/evidencekeptignored;trial2607-{manifest,results}.json updated.
+- No newkernelcode/CIrun/testsneededforthisresult-onlyupdate. Prior140wireless
+  tests/15guardtests/5embedtests passed; forkActionsdisabled/priorHTTP422.
+  NEXT offlinecloseSID4/9permission+singleAPSWINF2owneranderrorcompletion/
+  late-replycontractbeforefirsttargetread. Snapshotdoesnotfulfillcoreproofs.
 
 NEXT offline: establish actual PMIC selector/mode/enable/settling/ownership and
 clock26/52MHz/provider/security backend contracts (currentRCbit0=1 proven2605),

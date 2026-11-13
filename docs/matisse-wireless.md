@@ -499,7 +499,41 @@ wrapper，没有接入 PMIF 命令核心，也没有设备操作。
 `fbed473b623d9be6100c1b3623faad72967e36794b1d34a0526083e7815160e4`。
 完整 payload 与实际 2607 构建产物、ADT、命令行一致；基线 2603 重新打包
 字节一致。只读预检确认设备仍为 Recovery、`boot_a` 与完整备份一致。
-2607 还未试机；2606 的授权只对应旧哈希，修正镜像须另行具体确认。
+用户已单独确认该精确镜像并完成试机：96.67 秒返回 fastboot，恢复完整
+64 MiB `boot_a`；独立 Recovery `adb exec-out` 在
+`2026-11-13T11:14:57.896648+00:00` 读回 67,108,864 字节，主机 SHA256
+与完整备份 `c4b70daf...ec707d8` 一致，`restore_pending=false`。设备回到
+Recovery，Mesa2523 保留。该次确认已经执行。
+
+2607 新标记共 78 条，唯一 build ID 为 `0x2607`。AP/RC 的 15 条与 PMIF 的
+24 条记录均完整，十地址顺序正确，`valid=0x3ff/reason=0`，两个映射释放
+掩码为 3。PMIF 原始值如下；这些是顺序快照，读取间有诊断标记持久化。
+
+| 寄存器 | 物理地址 | 原始值 |
+|---|---|---|
+| PMIF_INIT_DONE | `0x1c015000` | `0x00000001` |
+| PMIF_INF_EN | `0x1c015024` | `0x001fbfff` |
+| PMIF_ARB_EN | `0x1c015150` | `0x001ebfff` |
+| PMIF_CMDISSUE_EN | `0x1c0153b8` | `0x00000001` |
+| PMIF_SWINF2_STA | `0x1c0158a8` | `0x00008441` |
+| MST_GRP_ID_EN | `0x1c801004` | `0x00000000` |
+| MST_OP_ST_STA | `0x1c801008` | `0x00000000` |
+| MST_REQ_EN | `0x1c801010` | `0x00000001` |
+| MST_DBG | `0x1c8010fc` | `0x00100018` |
+| MPU_ALL_RGN_EN | `0x1c0159b0` | `0xfdffffff` |
+
+STA 的固定源码字段为 FSM0、err18=0、sbusy=0、done=1、qfill=0、qfree=8、
+qempty=1、qfull=0、req=0、en=1。它证明该次采样时状态机空闲且错误位未置位；
+`done` 的有效期和错误归属仍不明，不能解释为本次 PMIC 命令成功，因为这次
+根本没有发出命令。其他配置/MPU 字段保留原始值，不从其位图推断 AP 权限。
+
+AP 门控仍为 PWR `0x12`、RX `0xfe00fffe`、TX `0xfbfc1080`，阻塞位 `0x2f`；
+RC `0x104014e5` 的 bit0=1。未上电、加载固件、扫描、连接或配对。
+完整诊断尾部只有 310 字节变化，全部位于最终标记块；控制台前后逐字相同，
+仍为旧 2523。新的无线证据只来自 build2607 标记。独立保存证据审查通过，
+报告 `independent2607-results-review.json` SHA256
+`ec26c1e96c198d48c078548daae7232d13cce495597e77256a726f80bd95cd3c`，
+原始数据和恢复日志仍保存在 ignored 目录。
 
 ## 下一步与验收点
 
