@@ -1,4 +1,18 @@
 # iOS 16 on sweet (Redmi Note 10 Pro, SM7150) - working notes
+## SHARED DEVICE STATE: GPU2523 COMPLETE/RESTORED; READ-ONLY EVIDENCE NEXT
+
+Exact approved2523 install/trial completed, both runner exit0. Root169/169
+runs and full16GiB aftera2a361df...868e113 verified before temporary boot.
+Mesa2523 and two registration executables/singlecache job retained. Fastboot
+returned148.33s; complete64MiB boot_a restored, restore_pending=false.
+Independent Recovery exec-out at2026-11-13T08:31:24Z hashed all67,108,864B:
+c4b70dafb0b8a69ce59f6a246c7bab5412827c80306dde6113cc483b9ec707d8.
+Device is Recovery. User reports “仍没有图标”. Read-only HFS/log evidence
+collection is next under shared lock. Exact2523 write/trial approval consumed;
+no subsequent image/registration retry/partition write is authorized.
+Evidence: gpu-perf2523-audit/independent-boot-a-readback2523.json and
+shim2523-ui/gpu-normal/journal.json. Earlier2603 state below is historical.
+
 ## SHARED DEVICE STATE 2026-11-13: 2603 COMPLETE; RECOVERY RESTORED
 
 Exact approved2603 trial completed; runner exit0, fastboot returned120.41s.
@@ -365,7 +379,14 @@ sweetfb_hold_us=14500 sweetfb_lead=300` in later GPU images.52 tests pass.
 Trial completed with full64MiB boot_a restoration independently verified.
 Details/hashes under DISPLAY COMPLETE below. No new write is authorized.
 
-## >>> GPU FOLLOW-UP 2026-11-13: 2523 CANDIDATE/PREFLIGHTS READY; AWAIT EXACT APPROVAL <<<
+## >>> GPU FOLLOW-UP 2026-11-13: 2523 COMPLETE/RESTORED; APP/GPU EVIDENCE NEXT <<<
+
+Human replied “可以” to exact2523 rootdeltaf6198d4f...9047b and image
+9b749bb7...71cc3, retained Mesa/registration components, one targeted attempt,
+and completeboot_a restoration/independent readback. Rootapply andbootrunner
+exit0.169/169 delta runs and full16GiB aftera2a361df...868e113 verified.
+Trial returnedfastboot148.33s; full64MiB restore/pendingfalse and independent
+host hash at08:31:24Z confirmed c4b70daf...ec707d8. User says no icon.
 
 User said continue after2522. Completed PING suppression committed48ed360:
 normal transport retains first successful CPU-boost PING, retries failures,
@@ -376,7 +397,7 @@ Mesa2523 full local arm64/iOS16 build exit0, strict signature/dependencies pass,
 15,724,416B SHAcb3a7dc8338805ff8e86beff27ee054662625aa1405f93e6a58e85efb33a02e3.
 Transportd576f6dd...b7d58c includes2d27cff wait-deadline fix omitted in2522;
 compiled copy matches canonical. Kernel remains frozen2522; no new kernel
-build/CI run. New2523 image built locally, same kernel/display args, not booted.
+build/CI run. New2523 image built locally with same kernel/display args; now tested above.
 
 Fresh post2522 Recovery snapshot completed251.621s:20 changed128MiB chunks,
 all128 chunks verified twice, no device write/mount/temp capture/reboot.
@@ -430,10 +451,10 @@ final-review2523.json SHA99ed5815...a4b34b. Independently recomputed both16GiB
 root hashes, all169 delta runs and338 retained payloads; exact cache metadata,
 arm64 signatures and launchd semantics verified. Earlier3640 report archived
 as final-review2523-before-durable.json. trial2523-manifest.json pins current
-reports, exact proposed actions/commands and device_writes_authorized=false.
+reports and exact actions/commands; human approval was recorded after review.
 Shared lock, exact approvalhashes, durable before-write journals, fullroot and
-fullpartition checks, restore-only and full64MiB recovery retained. No2523 boot
-journal/install exists; no2523 device write/reboot performed.
+fullpartition checks, restore-only and full64MiB recovery retained. At review time no2523 boot
+journal/install existed; approved install and trial are now complete.
 
 Artifacts under ignored research/matisse/20261109-resident-gpu/gpu-perf2523-audit/:
 {snapshot-after2522.json,app-after2522.json,raw-hfs-after2522.json,mesa2523/,
@@ -444,14 +465,14 @@ made with recordedpreparecf5881ad; later hardenedprepared7094cdb was NOT used
 to regenerate candidate. Raw HFS independently proves all4candidate paths and
 ancestors nonsymlink; frozen candidate/delta hashes remain unchanged.
 
-NEXT: request specific2523 approval: install/retain this exactdelta (Mesa+helpers+singlecache
-entry), run targeted once-registration, temporary2523 boot_a trial+fullbackup
-restore. Capture helper log/registration/icon/app execution evidence via fresh
-posttrial snapshot; registration success/benchmark speed not yet established.
-Generic continue has not authorized this new partitionwrite. Current device
-Recovery/fullbootbaseline/Mesa2522 confirmed bypreflights (other wireless2601
-trial also completed/restored meanwhile; see its separatehandoff). Preserve
-other chats' wireless/UI changes; no GPT/modem/recovery/bootloader/persist write.
+NEXT: analyze captured GPU console and bounded read-only HFS application
+registration/launchd evidence. Prior live-root*.dmg host files now absent,
+removal origin unknown; all approved delta payloads/image/backup remain intact.
+Full live root was independently matched before and after installation. Host
+free space13GiB; use bounded verified ranges with explicit limits rather than
+assuming a full snapshot. Exact2523 approval consumed. Do not retry registration,
+apply HFS metadata rollback or boot another image. Preserve shared changes.
+No GPT/modem/recovery/bootloader/persist write.
 
 ## >>> GPU PERFORMANCE 2026-11-13: 2522 COMPLETE; FENCE ERROR FIX VERIFIED; NO FRAME SPEEDUP ESTABLISHED <<<
 
