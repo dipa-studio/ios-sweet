@@ -51,7 +51,7 @@ static struct {
     int dt_lookup_error, dt_property_error;
     const char *compatible;
     unsigned compatible_bytes;
-    unsigned arg_calls, lookup_calls, property_calls, map_calls, unmap_calls, reads;
+    unsigned arg_calls, rc_arg_calls, lookup_calls, property_calls, map_calls, unmap_calls, reads;
     unsigned live_ap, live_spm, map_fail_mask;
     unsigned event_count, mark_count;
     struct event events[24];
@@ -102,6 +102,10 @@ int test_printf(const char *format, ...)
 
 int PE_parse_boot_argn(const char *name, void *value, int bytes)
 {
+    if (strcmp(name, "sweetconnrc") == 0) {
+        model.rc_arg_calls++;
+        return 0;
+    }
     assert(strcmp(name, "sweetconn") == 0);
     assert(bytes == (int)sizeof(unsigned));
     model.arg_calls++;

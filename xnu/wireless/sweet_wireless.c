@@ -14,6 +14,8 @@ void SweetWirelessStart(void);
 #define WIRELESS_IO_PAGE 0x4000u
 #define WIRELESS_AP_PA 0x10000000u
 #define WIRELESS_SPM_PA 0x1c000000u
+#define WIRELESS_RC_PAGE_PA 0x1c00c000u
+#define WIRELESS_RC_CFG_PA 0x1c00d004u
 #define WIRELESS_VM_WIMG_IO 0x7u
 
 /* Persist before the optional GPU/CSF report can exhaust the mark block.
@@ -31,6 +33,18 @@ void SweetWirelessStart(void);
 #define WIRELESS_MARK_RESULT 455u
 #define WIRELESS_MARK_CLEANUP 456u
 
+/* Independent optional RC snapshot, ABI1. Keep the existing AP protocol
+ * unchanged. Current RC/LG selection only; this cannot establish frequency,
+ * rail state, ownership or CONN readiness. No PMIF command is issued.
+ * Pinned mt6983_pos.c consys_is_rc_mode_enable_mt6983() reads bit0 here;
+ * the current DT srclken-rc AP register region covers this address.
+ */
+#define WIRELESS_RC_ENTRY 457u
+#define WIRELESS_RC_MAP 458u
+#define WIRELESS_RC_READ 459u
+#define WIRELESS_RC_VALUE 460u
+#define WIRELESS_RC_CLEANUP 461u
+
 struct wireless_maps {
     vm_offset_t ap;
     vm_offset_t spm;
@@ -42,6 +56,36 @@ wireless_mmio_read32(vm_offset_t address)
     uint32_t value = *(volatile uint32_t *)address;
     __asm__ volatile("dmb oshld" ::: "memory");
     return value;
+}
+
+static void
+wireless_rc_snapshot(void)
+{
+    unsigned int mode = 0;
+    vm_offset_t mapping;
+    uint32_t value;
+
+    /* Called only after exact matisse/MT6983 validation, and after the AP
+     * mappings are released. Disabled by default, independently of AP mode.
+     */
+    if (!PE_parse_boot_argn("sweetconnrc", &mode, sizeof(mode)) || mode == 0)
+        return;
+    sweet_mark(WIRELESS_RC_ENTRY, 1, mode);
+    if (mode != 1) {
+        sweet_mark(WIRELESS_RC_CLEANUP, 0, 0);
+        return;
+    }
+    mapping = ml_io_map_unmappable(WIRELESS_RC_PAGE_PA, WIRELESS_IO_PAGE,
+        WIRELESS_VM_WIMG_IO);
+    sweet_mark(WIRELESS_RC_MAP, mapping != 0 ? 1 : 0, 0);
+    if (mapping != 0) {
+        sweet_mark(WIRELESS_RC_READ, WIRELESS_RC_CFG_PA, 0);
+        value = wireless_mmio_read32(mapping +
+            (WIRELESS_RC_CFG_PA - WIRELESS_RC_PAGE_PA));
+        sweet_mark(WIRELESS_RC_VALUE, WIRELESS_RC_CFG_PA, value);
+        ml_io_unmap(mapping, WIRELESS_IO_PAGE);
+    }
+    sweet_mark(WIRELESS_RC_CLEANUP, 0, 0);
 }
 
 static int
@@ -146,5 +190,7 @@ SweetWirelessStart(void)
         ml_io_unmap(maps.ap, WIRELESS_IO_PAGE);
     }
     sweet_mark(WIRELESS_MARK_CLEANUP, 0, 0);
+    if (maps.ap != 0 && maps.spm != 0)
+        wireless_rc_snapshot();
 }
 #endif

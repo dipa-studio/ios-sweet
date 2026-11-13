@@ -29,6 +29,11 @@ def wireless_snapshot(state=3, rc=0, valid=7, blockers=0, pwr=0xc000000d, rx=0, 
     ]
 
 
+def wireless_rc_snapshot(value=0):
+    return [(457, 1, 1), (458, 1, 0), (459, 0x1c00d004, 0),
+            (460, 0x1c00d004, value), (461, 0, 0)]
+
+
 class MarksTests(unittest.TestCase):
     def test_old_record_does_not_claim_new_busy_diagnostics(self):
         text = marks.decode(block((92, 201, 201)))
@@ -227,6 +232,158 @@ class MarksTests(unittest.TestCase):
         legacy = marks.decode(block((92, 2, 0), *wireless_snapshot()))
         self.assertIn('TE timeouts', legacy)
         self.assertIn('may be a stale record', legacy)
+
+
+class WirelessRCMarksTests(unittest.TestCase):
+    def assert_unverified(self, records):
+        text = marks.decode(block(*records))
+        self.assertIn('wireless RC diagnostic incomplete/unverified', text)
+        self.assertNotIn('wireless RC selector read complete', text)
+        self.assertNotIn('current source-backed RC branch', text)
+        self.assertNotIn('current source-backed legacy branch', text)
+        return text
+
+    def test_absent_rc_records_preserve_old_ap_decoder_output(self):
+        old = wireless_snapshot()
+        self.assertEqual(marks.decode_wireless_rc([]), [])
+        old_records = [(code, 0, a, b) for code, a, b in old]
+        self.assertEqual(marks.decode_wireless_rc(old_records), [])
+        text = marks.decode(block(*old))
+        self.assertNotIn('wireless RC', text)
+        combined = old_records + [(code, 0, a, b) for code, a, b in wireless_rc_snapshot(1)]
+        self.assertEqual(marks.decode_wireless(old_records), marks.decode_wireless(combined))
+        self.assertEqual(marks.WIRELESS_CODES, frozenset(range(450, 457)))
+        self.assertTrue(marks.WIRELESS_CODES.isdisjoint(marks.WIRELESS_RC_CODES))
+
+    def test_bit_zero_alone_selects_source_branch_with_no_radio_claim(self):
+        for raw, bit, branch in ((0, 0, 'legacy'), (1, 1, 'RC'),
+                                 (0xfffffffe, 0, 'legacy'), (0xffffffff, 1, 'RC'),
+                                 (0x80000000, 0, 'legacy'), (0x80000001, 1, 'RC')):
+            with self.subTest(raw=hex(raw)):
+                text = marks.decode(block(*wireless_rc_snapshot(raw)))
+                self.assertIn(f'PA 0x1c00d004 = 0x{raw:08x}', text)
+                self.assertIn(f'wireless RC selector read complete: bit0={bit}, '
+                              f'current source-backed {branch} branch', text)
+                self.assertIn('does not establish 26/52MHz frequency, rail state, '
+                              'firmware state or ownership', text)
+                self.assertIn('RC completion does not validate the AP diagnostic', text)
+                self.assertNotIn('wireless read-only AP snapshot complete', text)
+                self.assertNotIn('firmware ready', text)
+
+    def test_valid_rc_summary_is_appended_after_complete_ap_summary(self):
+        text = marks.decode(block(*wireless_snapshot(), *wireless_rc_snapshot(1)))
+        self.assertIn('wireless read-only AP snapshot complete', text)
+        self.assertIn('wireless RC selector read complete', text)
+        self.assertLess(text.index('# wireless AP-only diagnostic'),
+                        text.index('# wireless RC selector diagnostic'))
+        # RC completion remains independent of an invalid AP result.
+        invalid_ap = wireless_snapshot(blockers=1)
+        text = marks.decode(block(*invalid_ap, *wireless_rc_snapshot(0)))
+        self.assertIn('wireless diagnostic incomplete/unverified', text)
+        self.assertIn('wireless RC selector read complete', text)
+        self.assertNotIn('wireless read-only AP snapshot complete', text)
+
+    def test_nonzero_unsupported_mode_only_skips_and_disabled_emission_is_invalid(self):
+        for mode in (2, 9, 0xffffffffffffffff):
+            with self.subTest(mode=mode):
+                text = marks.decode(block((457, 1, mode), (461, 0, 0)))
+                self.assertIn('skipped: unsupported mode; read not performed', text)
+                self.assertNotIn('incomplete/unverified', text)
+                self.assertNotIn('wireless RC selector read complete', text)
+        for records in ([(457, 1, 0), (461, 0, 0)],
+                        [(457, 1, 0)] + wireless_rc_snapshot()[1:],
+                        [(457, 1, 2)] + wireless_rc_snapshot()[1:],
+                        [(457, 1, 1), (461, 0, 0)]):
+            with self.subTest(records=records):
+                text = self.assert_unverified(records)
+                self.assertNotIn('skipped: unsupported mode; read not performed', text)
+        self.assertIn('disabled RC mode must not emit RC markers',
+                      self.assert_unverified([(457, 1, 0), (461, 0, 0)]))
+
+    def test_mapping_failure_requires_exact_sequence_and_zero_flag(self):
+        text = marks.decode(block((457, 1, 1), (458, 0, 0), (461, 0, 0)))
+        self.assertIn('wireless RC mapping failed; read not performed', text)
+        self.assertNotIn('incomplete/unverified', text)
+        self.assertNotIn('wireless RC read intent', text)
+        self.assertNotIn('wireless RC selector read complete', text)
+        for records in ([(457, 1, 1), (458, 1, 0), (461, 0, 0)],
+                        [(457, 1, 1), (458, 0, 1), (461, 0, 0)],
+                        [(457, 1, 1), (458, 0, 0)],
+                        [(457, 1, 1), (458, 2, 0), (461, 0, 0)],
+                        [(457, 1, 1), (458, 0, 0)] + wireless_rc_snapshot()[2:]):
+            with self.subTest(records=records):
+                text = self.assert_unverified(records)
+                self.assertNotIn('wireless RC mapping failed; read not performed', text)
+
+    def test_entry_context_rejects_unsupported_abi_and_orphan_records(self):
+        for abi in (0, 2, 1 << 32):
+            records = wireless_rc_snapshot()
+            records[0] = (457, abi, 1)
+            text = self.assert_unverified(records)
+            self.assertIn(f'unsupported ABI {abi}', text)
+            self.assertIn('remaining fields left raw', text)
+            self.assertNotIn('wireless RC read value mark', text)
+        for records in (wireless_rc_snapshot()[1:], [(460, 0x1c00d004, 1)],
+                        [(461, 0, 0)], wireless_rc_snapshot() + [(457, 1, 1)],
+                        [wireless_rc_snapshot()[1], wireless_rc_snapshot()[0]]):
+            with self.subTest(records=records):
+                text = self.assert_unverified(records)
+                self.assertIn('ABI context unavailable', text)
+
+    def test_every_truncated_prefix_and_missing_record_remains_unverified(self):
+        records = wireless_rc_snapshot(1)
+        for size in range(1, len(records)):
+            with self.subTest(prefix=size):
+                self.assert_unverified(records[:size])
+        for missing in range(len(records)):
+            with self.subTest(missing=missing):
+                self.assert_unverified(records[:missing] + records[missing+1:])
+        text = self.assert_unverified(records[:-1])
+        self.assertIn('RC cleanup marker is absent', text)
+
+    def test_each_duplicate_and_order_swap_is_rejected(self):
+        records = wireless_rc_snapshot(1)
+        for index in range(len(records)):
+            with self.subTest(duplicate=index):
+                self.assert_unverified(records[:index] + [records[index]] + records[index:])
+        for index in range(len(records)-1):
+            changed = list(records)
+            changed[index], changed[index+1] = changed[index+1], changed[index]
+            with self.subTest(swap=index):
+                self.assert_unverified(changed)
+
+    def test_address_width_value_width_and_reserved_fields_are_validated(self):
+        mutations = (
+            (1, (458, 1, 1)), (1, (458, 1 << 32, 0)),
+            (2, (459, 0x1c00d004, 1)), (2, (459, 0x11c00d004, 0)),
+            (2, (459, 0x18000000, 0)), (3, (460, 0x11c00d004, 1)),
+            (3, (460, 0x1c00d008, 1)), (3, (460, 0x1c00d004, 1 << 32)),
+            (3, (460, 0x1c00d004, 0xffffffffffffffff)),
+            (4, (461, 1, 0)), (4, (461, 0, 1)),
+        )
+        for index, replacement in mutations:
+            changed = wireless_rc_snapshot()
+            changed[index] = replacement
+            with self.subTest(replacement=replacement):
+                self.assert_unverified(changed)
+        for index in range(5):
+            data = block(*wireless_rc_snapshot(1))
+            struct.pack_into('<I', data, 16 + index*24 + 4, 1)
+            with self.subTest(padding=index):
+                text = marks.decode(data)
+                self.assertIn('nonzero RC record padding', text)
+                self.assertNotIn('wireless RC selector read complete', text)
+
+    def test_rc_cannot_precede_or_interleave_existing_ap_markers(self):
+        ap, rc = wireless_snapshot(), wireless_rc_snapshot(1)
+        for records in (rc + ap, ap[:-1] + rc + ap[-1:],
+                        ap[:2] + rc[:2] + ap[2:] + rc[2:]):
+            with self.subTest(records=records):
+                text = self.assert_unverified(records)
+                self.assertIn('RC markers must follow the AP diagnostic markers', text)
+        # Unrelated boot records do not change the independent RC protocol.
+        text = marks.decode(block((99, 0x2605, 0), *rc, (60, 0, 0)))
+        self.assertIn('wireless RC selector read complete', text)
 
 
 if __name__ == '__main__':

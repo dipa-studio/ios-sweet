@@ -191,6 +191,11 @@ NAMES = {
     454: 'wireless AP read value: a=PA b=u32',
     455: 'wireless result: a=state|rc b=valid|blockers',
     456: 'wireless cleanup marker: a=0 b=0',
+    457: 'wireless RC diagnostic entry: a=ABI b=mode',
+    458: 'wireless RC mapping: a=0/1 b=0',
+    459: 'wireless RC read intent: a=PA b=0',
+    460: 'wireless RC read value: a=PA b=u32',
+    461: 'wireless RC cleanup marker: a=0 b=0',
 }
 
 
@@ -201,6 +206,8 @@ DISP_FIELDS = ('stage reached', 'width<<16|height', 'stride', 'clk gate0',
 
 
 WIRELESS_CODES = frozenset(range(450, 457))
+WIRELESS_RC_CODES = frozenset(range(457, 462))
+WIRELESS_RC_PA = 0x1c00d004
 WIRELESS_PAS = {
     0x1c001e04: 'PWR_CON',
     0x10001c9c: 'RX_PROTECT',
@@ -358,6 +365,95 @@ def decode_wireless(records):
     return lines
 
 
+def decode_wireless_rc(records):
+    """Validate the independent AP RC selector read protocol (ABI 1).
+
+    Only a complete, ordered, single read with cleanup permits interpreting
+    bit0. This source-backed selector is not a measurement of clock frequency,
+    supplies, firmware state or ownership. The older AP protocol is unchanged.
+    """
+    rc = [(index, code, pad, a, b) for index, (code, pad, a, b)
+          in enumerate(records) if code in WIRELESS_RC_CODES]
+    if not rc:
+        return []
+
+    lines = ['# wireless RC selector diagnostic (frequency/rails/firmware/ownership=unverified)']
+    entries = [(i, a, b) for i, code, _pad, a, b in rc if code == 457]
+    if len(entries) != 1 or rc[0][1] != 457:
+        lines.append('wireless RC diagnostic incomplete/unverified: missing, repeated or '
+                     'out-of-order entry; ABI context unavailable, remaining fields left raw')
+        return lines
+    index, abi, mode = entries[0]
+    if abi != 1:
+        lines.append(f'wireless RC diagnostic incomplete/unverified: unsupported ABI {abi} '
+                     '(expected 1); remaining fields left raw')
+        return lines
+    lines.append(f'wireless RC entry mark[{index}]: ABI 1, mode={mode}; '
+                 'entry does not establish completion')
+
+    problems = []
+    codes = [code for _i, code, _pad, _a, _b in rc]
+    if any(pad for _i, _code, pad, _a, _b in rc):
+        problems.append('nonzero RC record padding')
+    ap_indices = [i for i, (code, _pad, _a, _b) in enumerate(records)
+                  if code in WIRELESS_CODES]
+    if ap_indices and index <= max(ap_indices):
+        problems.append('RC markers must follow the AP diagnostic markers')
+    if mode == 0:
+        problems.append('disabled RC mode must not emit RC markers')
+
+    mappings = []
+    values = []
+    for index, code, _pad, a, b in rc[1:]:
+        if code == 458:
+            lines.append(f'wireless RC mapping mark[{index}]: mapped={a}')
+            mappings.append(a)
+            if a not in (0, 1) or b:
+                problems.append('invalid RC mapping flag/reserved field')
+        elif code == 459:
+            lines.append(f'wireless RC read intent mark[{index}]: PA 0x{a:x}')
+            if a != WIRELESS_RC_PA:
+                problems.append('RC read address outside single-register allowlist')
+            if b:
+                problems.append('nonzero RC read-intent reserved field')
+        elif code == 460:
+            lines.append(f'wireless RC read value mark[{index}]: PA 0x{a:x} = 0x{b:08x}')
+            values.append(b)
+            if a != WIRELESS_RC_PA:
+                problems.append('RC read address outside single-register allowlist')
+            if not 0 <= b <= 0xffffffff:
+                problems.append('RC read value exceeds u32')
+        elif code == 461:
+            lines.append(f'wireless RC cleanup mark[{index}]: observed')
+            if a or b:
+                problems.append('nonzero RC cleanup reserved fields')
+
+    if codes[-1] != 461:
+        problems.append('RC cleanup marker is absent or out of order')
+    if mode not in (0, 1) and codes == [457, 461] and not problems:
+        lines.append('wireless RC diagnostic skipped: unsupported mode; read not performed')
+        return lines
+    if mode != 1:
+        problems.append('unsupported RC mode cannot establish a selector read')
+    elif codes == [457, 458, 461] and mappings == [0] and not problems:
+        lines.append('wireless RC mapping failed; read not performed')
+        return lines
+    elif codes == [457, 458, 459, 460, 461] and mappings == [1] and not problems:
+        bit = values[0] & 1
+        branch = 'RC' if bit else 'legacy'
+        lines.append(f'wireless RC selector read complete: bit0={bit}, '
+                     f'current source-backed {branch} branch')
+        lines.append('wireless RC selector does not establish 26/52MHz frequency, '
+                     'rail state, firmware state or ownership')
+        lines.append('wireless RC completion does not validate the AP diagnostic')
+        return lines
+    else:
+        problems.append('incomplete, repeated or inconsistent RC marker sequence')
+    lines.append('wireless RC diagnostic incomplete/unverified: ' +
+                 '; '.join(dict.fromkeys(problems)))
+    return lines
+
+
 def pull(attempts: int = 45, pause: float = 2.0) -> bytes:
     adb = subprocess.run(['which', 'adb'], capture_output=True, text=True).stdout.strip()
     adb = adb or f'{__import__("os").path.expanduser("~")}/Library/Android/sdk/platform-tools/adb'
@@ -449,6 +545,7 @@ def decode(data: bytes) -> str:
                     lines.append(f'     {label}: PA page=0x{par & 0x0000fffffffff000:x}, '
                                  f'attributes=0x{attr:02x}' + (' (Normal-NC)' if attr == 0x44 else ''))
     lines.extend(decode_wireless(records))
+    lines.extend(decode_wireless_rc(records))
     return '\n'.join(lines)
 
 
