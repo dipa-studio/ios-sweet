@@ -386,10 +386,44 @@ MT6685 parent source+cachedmodule establish16-bitaddress/8-bitvalue; DCXO0x07f4
 is onebyte. BUT consumerbinary mapsbit0=1to52MHz, fixedclkbufv1 prints26MHz
 forbit0=1. Preserve raw+bit, resolve actualprovider mapping beforefrequency
 claim. Fullreportprovider-register-audit/provider-register-audit.md SHA256
- eb6a64a3552e98581bbebf8fe7ef63ae994e3e697bb5f0a156530e0461fd5dfe;
+ ee70d0bbab44a75a84a4abcaf71306e81fc1540de9170b31db6c627506680f12;
 MT6363 machineevidence d6f22d2c31eea729c360a7f5ce1a37a5aef4c6391c30e37f91ffb044ace0c1c7.
 Root reranverify-evidence.py exit0; currentproductionprovider pairing remains
 unproven. Coreheader1.35Vcomment describesconsumerrequest, notvalidselector.
+
+PMIF transport milestone (offline; no device operation):
+- New mt6983_pmif_read.{c,h} and patch0222 add one dormant build object, no
+  mapping/startup/real backend. Seven explicit prerequisites plus per-stage
+  full known+satisfied proof and unchanged nonzero lease required. Allowlist
+  SID4 six EN/VOSEL/MON bytes and SID9 DCXO07f4 only; no VOCAL/target writes.
+- One ACC command, bounded FSM6 observation, RDATA once, proof before clear,
+  VLD_CLR once, then bounded final IDLE before output. No initial force-clear,
+  retry/reclamation. Any transaction failure sticky-poisons the one boot lane;
+  first/raw error/address/status-valid/attempt ledger retained. Callback budget
+  reserves both time checks; stalled clocks, regression/overflow terminate.
+- Fixed debug source + actual spmi-mtk-pmif.ko confirm STA err18=0x40000.
+  Core rejects it locally; err0/FSM6 do not prove permission/success. Ordinary
+  production read ignores err18 and returns without final-IDLE observation.
+  Error lifecycle/clearing/attribution and cross-EE ownership remain unproven.
+- 23 new tests pass (22 actualC ASan/UBSan groups + patch reconstruction),
+  alongside92 existing tests. All34 callback failure boundaries, proof/lease,
+  all FSM+err18 stages, budgets1..35, clock checks, poll256/reentry covered.
+  Independent8 dangerous behavior mutations compile and are all rejected.
+- Strict iOS16 arm64 single-file compile and isolated nativeCLT makeinstall
+  exit0.15canonical files exact; onlynewC/H+bsd/conf/files differ from2605.
+  Linked public entries have no directB/BL callers; existingSPMI/GPU/UFS exact.
+  Offline kernel-pmif-core.development.sweet16824800B SHA256
+  83483975f14071ccf0d62e8f796dc4467a063dcc84a316546db77b906b3705f7.
+  BuildID remains2605; no image/trial. NoCIrun (fork Actions disabled/prior422).
+- Evidence ignored kernel-pmif-core-manifest.json, build-pmif-core.log,
+  tests-pmif-{baseline,core}.log; PMIFreport provider-register-audit/
+  pmif-transport/pmif-transport-audit.md SHA256
+  0f8fb2dc6a6b683d5184a33af8377374ed3ef95d1770f10af15e6893930aea62.
+  verify-evidence.py root rerunPASS. Current PMIF state not measured. Some
+  vendor dump helpers write monitor/violation-clear; do not use them aspassive.
+- Next concrete preparation: opt-in strictly AP raw PMIF/MST/MPU snapshot,
+  no command/target access, to capture current register baseline. Full ready,
+  ownership and error-attribution predicates still require board backend work.
 
 NEXT offline: establish actual PMIC selector/mode/enable/settling/ownership and
 clock26/52MHz/provider/security backend contracts (currentRCbit0=1 proven2605),
