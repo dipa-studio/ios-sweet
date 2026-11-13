@@ -1,5 +1,5 @@
 # iOS 16 on sweet (Redmi Note 10 Pro, SM7150) - working notes
-## SHARED DEVICE STATE: GPU2523 COMPLETE/RESTORED; READ-ONLY EVIDENCE NEXT
+## SHARED DEVICE STATE: GPU2523 COMPLETE/RESTORED; APP LOAD PATH BLOCKER FOUND
 
 Exact approved2523 install/trial completed, both runner exit0. Root169/169
 runs and full16GiB aftera2a361df...868e113 verified before temporary boot.
@@ -8,8 +8,9 @@ returned148.33s; complete64MiB boot_a restored, restore_pending=false.
 Independent Recovery exec-out at2026-11-13T08:31:24Z hashed all67,108,864B:
 c4b70dafb0b8a69ce59f6a246c7bab5412827c80306dde6113cc483b9ec707d8.
 Device is Recovery. User reports “仍没有图标”. Read-only HFS/log evidence
-collection is next under shared lock. Exact2523 write/trial approval consumed;
-no subsequent image/registration retry/partition write is authorized.
+collection and host journal/static analysis complete. Currentlaunchd bootstrap
+paths exclude newjob /Library directory; registration/loadchain correction next.
+Exact2523 approval consumed; no next image/registration retry/write authorized.
 Evidence: gpu-perf2523-audit/independent-boot-a-readback2523.json and
 shim2523-ui/gpu-normal/journal.json. Earlier2603 state below is historical.
 
@@ -516,8 +517,42 @@ made with recordedpreparecf5881ad; later hardenedprepared7094cdb was NOT used
 to regenerate candidate. Raw HFS independently proves all4candidate paths and
 ancestors nonsymlink; frozen candidate/delta hashes remain unchanged.
 
-NEXT: analyze captured GPU console and bounded read-only HFS application
-registration/launchd evidence. Prior live-root*.dmg host files now absent,
+POSTTRIAL2523: fresh console SHAb1a220ab...7ce291,295 timeline/52 detailedframes,
+resident ready1/submits5878/failures0, classifiedfault/nonzeroGPUreturn/panic0.
+Only common fullsignature n9/n9:65calls/6draws/12triangles/1clear/copied0/inplace1,
+median4577->4446us(-2.862%), finalwait1188->1127us. No isolatedspeedup/FPS claim.
+Latest5800 waits avg405us/max2419, submit avg4us. Mesaexport0/DMAexport0 observed;
+exposure shorter/different than2522. Display active/idle/cmddone486/486/486,
+TEhits486/miss0, underrun/truncation/timeout0; invalidswap3/lateTEpoll1 remain.
+Bounded read-only HFS acquisition exit0:49x4MiB/205520896B, allrange double reads
+matched;20presentfiles/3missing. ExactMesa/helpers/cachejob/app5files verified.
+2LSstores equal2522/no benchmark tokens; currentlaunchd.log identity2523/no target.
+Rawmarker/json/stderr missing, but pendingjournal(start572416/end4680704) prevents
+concluding unexecuted. Supplement ranges0/1/2 double-read sameboot/range0 matched;
+no devicewrite/mount/temp capture/reboot. Hostjournal overlay/loader audit next.
+Evidence root-evidence-after2523/; independent actualreview105checks passes.
+Host declaredjournal overlay:17 continuous sequences5902669..5902685,383payloads
+(2854912B) checksummed,512B lastwrite view2392sectors. Catalog rebuilt/no missing
+ranges. Three registration files still absent; all20 existing selectedfiles
+hash unchanged inclLS/Icon/log/app/payloads. Invalid0x5a tail outside declared
+span rejected. Stronger absence evidence, NOT proof against uncommitted memory
+execution. Source of missing icon not established; inspect cacheloader path
+selection before assuming LS API failure. journal-overlay2523.json.
+CURRENT LAUNCHD STATIC CAUSE: raw read-only double-read current launchd
+SHA12370e5ee35bf28ae479b6c4b4455f4f4693ab803e37c5eb3032537c18cac61c
+and cacheloader SHAe1f0b581b73222465a36778af0c3260d7f52ab0e24c374b9111c599830b1e00f
+match audited binaries. Bootstrap.Paths lacks/Library/LaunchDaemons; code
+loads thisarray, enumerates configuredpaths and exactstrcmp filters cached
+paths. Newjob is oneof2Library cachejobs and soleaddedLibraryjob, outside
+bootstrap configuredpaths. Cachejob presence does NOT cause automaticload.
+Nextcandidate should correct launchd taskpath/loadchain; LS API stillunverified.
+Currentboot filefork hashes also match declaredjournal overlay. No newwrite.
+
+
+NEXT: exact2523 trial/hostanalysis complete; current launchd Bootstrap.Paths
+filter established. Prepare a separately reviewed path/loadchain correction
+using a fresh root baseline before requesting another specific device trial.
+No registered/visible/running benchmark was established. Prior live-root*.dmg host files now absent,
 removal origin unknown; all approved delta payloads/image/backup remain intact.
 Full live root was independently matched before and after installation. Host
 free space13GiB; use bounded verified ranges with explicit limits rather than
