@@ -202,6 +202,16 @@ NAMES = {
     467: 'wireless PMIF AP read value: a=PA b=u32',
     468: 'wireless PMIF AP result: a=valid mask b=reason',
     469: 'wireless PMIF AP cleanup: a=unmapped mask b=0',
+    470: 'PMIF probe UNVALIDATED entry: a=ABI b=mode',
+    471: 'PMIF probe gate: a=reason b=0',
+    472: 'PMIF probe mappings: a=PMIF|MST mask b=0',
+    473: 'PMIF probe raw config: a=PA b=u32',
+    474: 'PMIF probe write intent: a=PA b=value',
+    475: 'PMIF probe write returned: a=PA b=value',
+    476: 'PMIF probe RDATA intent: a=PA b=0',
+    477: 'PMIF probe raw RDATA returned: a=PA b=u32',
+    478: 'PMIF probe report: a=subtype b=value',
+    479: 'PMIF probe cleanup: a=unmapped mask b=0',
 }
 
 
@@ -227,6 +237,15 @@ WIRELESS_PMIF_PAS = {
     0x1c8010fc: 'MST_DBG',
     0x1c0159b0: 'MPU_ALL_RGN_EN',
 }
+PMIF_PROBE_CODES = frozenset(range(470, 480))
+# This is the frozen 2607 observation baseline, not a ready/permission test.
+PMIF_PROBE_BASELINE = (
+    (0x1c015000, 0x1), (0x1c015024, 0x1fbfff),
+    (0x1c015150, 0x1ebfff), (0x1c0153b8, 0x1),
+    (0x1c0158a8, 0x8441), (0x1c801004, 0x0),
+    (0x1c801008, 0x0), (0x1c801010, 0x1),
+    (0x1c8010fc, 0x100018), (0x1c0159b0, 0xfdffffff),
+)
 WIRELESS_PAS = {
     0x1c001e04: 'PWR_CON',
     0x10001c9c: 'RX_PROTECT',
@@ -567,6 +586,181 @@ def decode_wireless_pmif(records):
                     '; '.join(dict.fromkeys(problems))]
 
 
+def decode_pmif_probe(records):
+    """Check the one-shot ABI ledger; never certify target data or ownership."""
+    observed = [(i, code, pad, a, b) for i, (code, pad, a, b)
+                in enumerate(records) if code in PMIF_PROBE_CODES]
+    if not observed:
+        return []
+    lines = ['# PMIF probe UNVALIDATED (permission/ownership/PMIC data unknown)']
+    problems = []
+
+    def reject(message):
+        return lines + ['PMIF probe incomplete/unverified: ' + message +
+                        '; all observations remain UNVALIDATED']
+
+    entries = [r for r in observed if r[1] == 470]
+    if len(entries) != 1 or observed[0][1] != 470:
+        return reject('missing, repeated or out-of-order entry')
+    _i, _code, _pad, abi, mode = entries[0]
+    if abi != 1:
+        return reject(f'unsupported ABI {abi}')
+    if any(pad for _i, _code, pad, _a, _b in observed):
+        return reject('nonzero probe record padding')
+    if not 0 < mode <= 0xffffffff:
+        return reject('disabled or oversized mode')
+    rows = [(code, a, b) for _i, code, _pad, a, b in observed]
+    lines.append(f'PMIF probe entry: ABI 1, mode={mode}; UNVALIDATED')
+    gates = [r for r in rows if r[0] == 471]
+    if gates:
+        if len(gates) != 1 or gates[0][2] or gates[0][1] not in range(1, 7):
+            return reject('invalid or repeated gate')
+        reason = gates[0][1]
+        if reason <= 4:
+            expected = [(470, 1, mode), (471, reason, 0), (479, 0, 0)]
+            if rows != expected or (reason == 1) != (mode != 1):
+                return reject('inconsistent early gate/mode/cleanup')
+        elif reason == 5:
+            if (mode != 1 or len(rows) != 4 or rows[1][0] != 472 or
+                    rows[1][1] not in (0, 1, 2) or rows[1][2] or
+                    rows[2:] != [(471, 5, 0), (479, rows[1][1], 0)]):
+                return reject('inconsistent mapping failure')
+        else:
+            configs = rows[2:12]
+            if (mode != 1 or rows[:2] != [(470, 1, 1), (472, 3, 0)] or
+                    len(rows) != 14 or rows[12:] != [(471, 6, 0), (479, 3, 0)] or
+                    [r[:2] for r in configs] != [(473, pa) for pa, _v in PMIF_PROBE_BASELINE] or
+                    any(not 0 <= r[2] <= 0xffffffff for r in configs) or
+                    [r[2] for r in configs] == [v for _pa, v in PMIF_PROBE_BASELINE]):
+                return reject('inconsistent configuration gate')
+        lines.append(f'PMIF probe gated before any command: reason={reason}; UNVALIDATED')
+        return lines
+
+    if mode != 1 or rows[:2] != [(470, 1, 1), (472, 3, 0)]:
+        return reject('core path requires mode1 and both mappings')
+    expected_config = [(473, pa, value) for pa, value in PMIF_PROBE_BASELINE]
+    if rows[2:12] != expected_config:
+        return reject('ten ordered config words do not match frozen 2607 baseline')
+    if len(rows) < 21 or rows[-1] != (479, 3, 0):
+        return reject('missing complete report or cleanup')
+    report = rows[-9:-1]
+    if [r[:2] for r in report] != [(478, i) for i in range(8)]:
+        return reject('report subtypes must be exactly 0..7 in order')
+    values = [r[2] for r in report]
+    if any(not 0 <= values[i] <= 0xffffffff for i in (0, 1, 2, 3, 4, 6)):
+        return reject('report scalar exceeds u32')
+    if not 0 <= values[5] <= 0xffffffffffffffff:
+        return reject('poll counter exceeds u64')
+    if values[7] not in (0, 0x1c0158a8, 0x1c015880, 0x1c015894, 0x1c0158a4):
+        return reject('failed address outside exact transaction allowlist')
+    result = values[0] if values[0] < 0x80000000 else values[0] - 0x100000000
+    raw_error = values[6] if values[6] < 0x80000000 else values[6] - 0x100000000
+    flags = values[1]
+    if result not in (1, -1, -2, -3, -4, -5, -6, -7):
+        return reject('unknown result')
+    if result == -2:
+        return reject('REUSED is a call return, never a fresh session result')
+    if flags & ~0x7ffffff or not flags & (1 << 24):
+        return reject('unknown flags or unconsumed session')
+    slots = [(flags >> shift) & 15 for shift in (0, 4, 8, 12, 16, 20)]
+    if any(slot not in (0, 3, 7, 15) for slot in slots):
+        return reject('inconsistent attempted/returned/io_ok/timely flags')
+    initial, response, final, rdata, acc, clear = slots
+    time_valid = bool(flags & (1 << 25))
+    was_observed = bool(flags & (1 << 26))
+    wait_polls, final_polls = values[5] >> 32, values[5] & 0xffffffff
+    if wait_polls > 256 or final_polls > 256:
+        problems.append('poll count exceeds bounded core limit')
+    if (result == 1) != was_observed:
+        problems.append('OBSERVED flag/result disagree')
+    if (result == -3) != (raw_error != 0):
+        problems.append('callback error/result disagree')
+    if any(slots) and not time_valid:
+        problems.append('IO samples require initialized time source')
+    if any(slot == 0 and value for slot, value in
+           zip((initial, response, final), values[2:5])):
+        problems.append('unattempted STA slot has nonzero raw value')
+
+    events = rows[12:-9]
+    # The wrapper records an intent and return around each completed callback.
+    # A hung callback can leave a partial ledger, but cannot produce REPORT.
+    template = [(474, 0x1c015880, 0xc90007f4),
+                (475, 0x1c015880, 0xc90007f4),
+                (476, 0x1c015894, 0), (477, 0x1c015894, None),
+                (474, 0x1c0158a4, 1), (475, 0x1c0158a4, 1)]
+    if (len(events) not in (0, 2, 4, 6) or any(
+            code != want[0] or address != want[1] or
+            (want[2] is not None and value != want[2]) or
+            not 0 <= value <= 0xffffffff
+            for (code, address, value), want in zip(events, template))):
+        return reject('unexpected command/RDATA/clear sequence or value')
+    if bool(acc) != (len(events) >= 2) or bool(clear) != (len(events) == 6):
+        problems.append('write flags disagree with intent/return records')
+    if bool(rdata) != (len(events) >= 4) or rdata not in (0, 7, 15):
+        problems.append('RDATA flags disagree with returned raw observation')
+    if (wait_polls and acc != 15 or response and not wait_polls or
+            acc == 15 and not wait_polls):
+        problems.append('response polls/flags require timely ACC')
+    if (final_polls and clear != 15 or final and not final_polls or
+            clear == 15 and not final_polls):
+        problems.append('final polls/flags require timely clear')
+
+    def idle(status):
+        forbidden = (7 << 1) | (1 << 18) | (1 << 17) | (15 << 11) | (1 << 5) | (1 << 4)
+        return not status & forbidden and status & 0x41 == 0x41 and bool(status & (15 << 7))
+
+    def response_state(status):
+        return (status >> 1) & 7 == 6 and not status & (1 << 18) and status & 1
+
+    if acc and (initial != 15 or not idle(values[2])):
+        problems.append('ACC requires timely conservative initial idle sample')
+    if rdata and (acc != 15 or response != 15 or not response_state(values[3])):
+        problems.append('RDATA requires timely raw response FSM6/err0/en1')
+    if clear and rdata != 15:
+        problems.append('clear requires timely RDATA callback')
+    if result == 1 and (flags != 0x7ffffff or len(events) != 6 or
+                        not wait_polls or not final_polls or not idle(values[4]) or
+                        raw_error or values[7]):
+        problems.append('OBSERVED requires full timely ledger and final idle')
+    if (result != 1 and slots == [15] * 6 and len(events) == 6 and
+            wait_polls and final_polls and idle(values[2]) and
+            response_state(values[3]) and idle(values[4])):
+        problems.append('failure contradicts complete timely raw handshake')
+    if result == -1 and (slots != [0] * 6 or time_valid or events or
+                         wait_polls or final_polls or values[7]):
+        problems.append('argument refusal contradicts consumed ledger')
+    if result == -6 and (initial != 15 or idle(values[2]) or events or
+                         response or final or rdata or wait_polls or final_polls or
+                         values[7] != 0x1c0158a8):
+        problems.append('initial-state refusal contradicts ledger')
+    if result == -7 and (values[7] != 0x1c0158a8 or not (
+            response == 15 and not rdata and
+            (values[3] & (1 << 18) or not values[3] & 1) or
+            final == 15 and clear == 15 and
+            (values[4] & (1 << 18) or not values[4] & 1 or
+             (values[4] & 14 == 0 and not idle(values[4]))))):
+        problems.append('protocol failure contradicts sampled status')
+    if problems:
+        return reject('; '.join(dict.fromkeys(problems)))
+    lines.append(f'PMIF probe report: result={result}, flags=0x{flags:x}, '
+                 f'wait_polls={wait_polls}, final_polls={final_polls}, '
+                 f'callback_error={raw_error}, failed_PA=0x{values[7]:x}; UNVALIDATED')
+    for name, slot, value in zip(('initial', 'response', 'final'), slots, values[2:5]):
+        lines.append(f'PMIF probe raw {name} STA=0x{value:08x}, '
+                     f'flags=0x{slot:x}; UNVALIDATED')
+    if rdata:
+        word = events[3][2]
+        lines.append(f'PMIF probe raw RDATA callback word=0x{word:08x}, '
+                     f'low_byte=0x{word & 255:02x}, timely={int(rdata == 15)}; UNVALIDATED')
+    if result == 1:
+        lines.append('PMIF probe raw handshake OBSERVED; UNVALIDATED; '
+                     'not valid PMIC data, permission, frequency or radio readiness')
+    else:
+        lines.append('PMIF probe stopped; boot attempt consumed; UNVALIDATED; '
+                     'no retry or data validity inferred')
+    return lines
+
+
 def pull(attempts: int = 45, pause: float = 2.0) -> bytes:
     adb = subprocess.run(['which', 'adb'], capture_output=True, text=True).stdout.strip()
     adb = adb or f'{__import__("os").path.expanduser("~")}/Library/Android/sdk/platform-tools/adb'
@@ -660,6 +854,7 @@ def decode(data: bytes) -> str:
     lines.extend(decode_wireless(records))
     lines.extend(decode_wireless_rc(records))
     lines.extend(decode_wireless_pmif(records))
+    lines.extend(decode_pmif_probe(records))
     return '\n'.join(lines)
 
 

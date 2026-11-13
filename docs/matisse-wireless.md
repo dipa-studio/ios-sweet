@@ -535,22 +535,71 @@ RC `0x104014e5` 的 bit0=1。未上电、加载固件、扫描、连接或配对
 `ec26c1e96c198d48c078548daae7232d13cce495597e77256a726f80bd95cd3c`，
 原始数据和恢复日志仍保存在 ignored 目录。
 
-首次目标读取仍有四个具体缺口：AP SWINF2 与其他执行环境的共享/独占规则；
+可供供电控制使用的可信目标读取仍有四个具体缺口：AP SWINF2 与其他执行环境的共享/独占规则；
 MPU 位图到 SID4 六字节和 SID9 `07f4` 的访问映射；PMIF/master 时钟保持条件；
 完成、err18、no-ack/parity/MPU/timeout 的归属及清除时序。当前启动参数已禁用
 已知按键、电池、触摸及 early rail/audit 路径，同步无线入口先于输入初始化，
 可排除这些已知 XNU 客户端并发；它不能排除其他执行环境干预同一 SWINF2。
-无需停止整个共享 SPMI 总线，但必须解决同一通道的所有权。
+无需停止整个共享 SPMI 总线。DT 与实际模块已经将 local2/index10 指定给 AP；
+这足以支持受限的原始读取实验，尚不足以授予严格读取接口的全部证明位。
 
 MPU 快照 `0xfdffffff` 的 bit25=0，而固定 DT 的 region mask 为 `0x02000000`，
 Linux probe 会将该位 OR 入现值。这仅是配置差异；缺少 region 到目标权限的
 定义，不能把 bit25 命名为允许/拒绝，更不能据此在 XNU 直接写 `0xffffffff`。
 
+## 单次原始 PMIF 读取实验（2608，尚未上机）
+
+新增独立 `mt6983_pmif_probe` 和 `sweet_pmif_probe`，默认关闭。显式
+`sweetpmifprobe=1` 只尝试 SID9、地址 `0x07f4` 的一字节读取。结果始终是
+**UNVALIDATED**：`OBSERVED=1` 仅表示观察到原始握手，返回字节不能用于
+选择 26/52 MHz、控制 PMIC 供电或宣布无线就绪。严格的 `mt6983_pmif_read`
+及其 `attest/validate` 证明要求保持原样。
+
+板级入口检查 matisse/MT6983、`sweetconn=1`、按键/触摸/电池显式关闭、
+early PMIC audit/触摸供电关闭。共享 SPMI 入口用原子状态实现整次启动的
+单向通道预约：旧客户端已开始初始化时拒绝实验；实验预约成功后，后续旧
+客户端初始化在分配、映射和 MMIO 之前失败。无释放或重新预约路径。
+这排除了本地 XNU 客户端，不证明其他执行环境的所有权。
+
+两页映射后，十个配置字必须逐字匹配 2607 观测基线；任一不同只记录并停止，
+不修改配置。核心只允许一次 `ACC=0xc90007f4`，只在本次观察到无已知错误的
+WFVLDCLR 后读取 RDATA，再正常写一次 VLD_CLR=1 并等待空闲。总时限
+100 ms，每个等待最多 256 次轮询；时钟停滞、倒退、溢出及回调错误均停止。
+初始非空闲、err18、通道禁用、异常初始队列均拒绝。所有返回路径均永久消耗
+该次机会；无强制清除、重试、下一目标、WDATA、PMIC 目标写或供电/时钟/MPU
+写入。ABI1 标记 470..479 保留写入意图/返回、原始 RDATA、三个 STA 槽位、
+尝试/返回/及时性标志、轮询计数、错误和解除映射结果。
+
+源码、实际模块和 LK 的新增离线核对未找到 MPU region→SID/address 权限表，
+也未找到 err18/异步全局错误的完整归属与清除合同。其他执行环境干预同一通道、
+串行时钟停止、权限失败或未覆盖的错误仍可能使实验超时或得到无效原始字节。
+有限实验用于收集证据；不能将其结果转换为严格接口的权限/健康证明。
+
+2608 候选已完成本地 CLT 编译、220 项相关测试和独立完整镜像复核；尚未刷入。
+Actions 在 fork 中关闭，本次没有 CI run。镜像与恢复计划如下：
+
+| 项目 | 记录 |
+|---|---|
+| 镜像 | `matisse-wireless2608.img`，7,110,656 字节 |
+| 镜像 SHA256 | `952928b3e4a4044fccdda6c16e7816a32ee58d771c0dc1dacba817ed874b53bd` |
+| 实际内核 SHA256 | `46a0b0166d8260b56534349b7731f54184e5db5252b73f7ebe76fde3a5abe3ca` |
+| Runner SHA256 | `e72d249fec0af8c5c09e30b31edd44c77e2a96e3f647e905041b2e3bc83ee41d` |
+| 完整试验 boot_a SHA256 | `3f876fbb7259a2ec17281d8a4991f020523276e6d79610b42945d45d0c205292` |
+| 完整 64 MiB 恢复备份 SHA256 | `c4b70dafb0b8a69ce59f6a246c7bab5412827c80306dde6113cc483b9ec707d8` |
+
+原始文件保存在 ignored `research/matisse/20261113-wireless/`。
+只读 preflight 已确认当前 Recovery/slot/分区几何及完整备份基线一致。试验须先
+确认上述具体镜像；它会暂写 `boot_a`、写既有 userdata 诊断尾部，并发出一次
+PMIF 读命令及正常 VLD_CLR。约 30 秒后用户按电源+音量下返回 fastboot，runner
+恢复完整 64 MiB `boot_a` 并核对哈希。当前安装的 Mesa2523 保留；镜像无自动
+返回 Recovery 计时器。独立复核不是设备试验结果，WLAN/BT 功能尚未实现。
+
 ## 下一步与验收点
 
 1. 2607 已取得 AP/RC 和十个 PMIF AP 原始值并完整恢复；host gates 仍关闭
-   (`blockers=0x2f`)。下一步补齐 SID4/SID9 读取权限、唯一 SWINF2 owner、
-   错误归属与迟到完成处理，再准备首次 PMIC 读取；随后实现 Conninfra 上电。
+   (`blockers=0x2f`)。先审查并执行独立的一次 SID9 原始读取候选 2608，取得
+   新鲜状态与字节；可靠供电控制仍须补齐权限、时钟和错误归属合同，随后实现
+   Conninfra 上电。每个新镜像上机前均按仓库规则单独确认。
 2. 移植 MT6983 Conninfra 供电、PMIC、时钟、复位、bus protect、
    EMI remap/MPU、RF SPI/校准和超时退出。每步核对原厂顺序；
    AP gate 与 off-domain 可读性分开验证。先证明版本寄存器和

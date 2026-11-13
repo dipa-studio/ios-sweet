@@ -14,6 +14,16 @@ consoleidenticalstale2523. DeviceRecovery/Mesa2523retained. Exactapprovalexecute
 no laterimage/PMIC/radio/firmwarewrite authorizedbythiscompletedtrial.
 Evidenceignoredtrial2607-results.json,wireless2607-trial/conn-ap/.
 
+## WIRELESS ACTIVE HANDOFF 2026-11-13: 2608 RAW READ PREPARED; NOT FLASHED
+
+Current phone remains last independently restored2607/Recovery; no new device
+write. Read-only2608 preflight passed and full64MiBboot_a still matches backup
+c4b70daf...ec707d8. NativeCLT2608 kernel/image and independent source/linked/
+fullimage/runner reviews PASS. No2608 trial authorization or journal. Next is
+exactimage952928b3 approval, then one rawread trial/full64MiB restoration.
+Implementation below distinguishes a bounded UNVALIDATED raw experiment from
+strict validated PMIC access; no permission/error/clock proof is fabricated.
+
 ## SHARED DEVICE STATE: 2606 TRIAL RESTORED; WRONG KERNEL PACKAGED
 
 Exact approved image66394dfa trial completed; runnerexit0, manualfastboot116.21s.
@@ -579,6 +589,55 @@ Historical2607 final review handoff (supersededbyactualtrialresults below):
   prescription. DoNOTsimplywriteMPUmask. OtherEE/sharedbusneednotallstop,
   butsameSWINF2exclusionmustbeproven. NoPMIFtargetreadperformedin2607.
 - Resultdocscommit1b194c6; mainresults/independentreview/restorationremainignored.
+
+2608 host implementation milestone (no device write):
+- New mt6983_pmif_probe.{c,h}, sweet_pmif_probe.c and patch0224 implement an
+  opt-in UNVALIDATED one-shot SID9:07f4 read observation. Strict0222 core and
+  attest/validate proofs unchanged; no raw byte may control rails or readiness.
+- Shared sweet_spmi init now uses atomic boot-owner0/1/2/3/4: probe CAS0->4
+  before alloc/map/MMIO; earlier legacy init prevents probe; probe permanently
+  prevents all later legacy initialization. No release/recovery or new client.
+  Exactboard/sweetconn1/keys0/touch0/battery0/earlyaudit0/rails0 required.
+- Two16KiB maps; ten current config words must exactly match2607baseline.
+  This is a conservative experimental baseline, NOT permission/readiness proof.
+  SingleACC c90007f4, FSM6/err18zero thenRDATA, single normalVLD_CLR1 thenidle;
+  initial healthyidle/queues required. Total100ms,256polls/wait; failures/late
+  callbacks/time regression/overflow/stall bounded, no forcedclear/retry/target
+  write/WDATA/clock/MPU/IRQclear. Every attempt consumed, evenOBSERVED.
+- ABI1 marks470..479 record intent/return, fullrawRDATA,3STA slots,27flags,
+  result/polls/rawerror/failedPA and unmaps. Decoder remainsUNVALIDATED and
+  rejects truncated/mutated/impossible sequences. 31actualwrapperfixtures
+  (29nonempty) crosschecked;20weakeningcoremutations allrejected.
+- Fulltargeted220/220 testsPASS, C ASan/UBSan, incl18newcore,4board,8reservation,
+  26decoder; reservation includes1024threadraces. Strictarm64corecompilePASS.
+  NativeCLT makeinstall exit0;18canonicalfiles byteexact. NoCIrun (prior fork
+  Actionsdisabled/HTTP422). OldGPU/platform/touch/keys source byteexact2607.
+- Actualkernel16825288B SHA46a0b0166d8260b56534349b7731f54184e5db5252b73f7ebe76fde3a5abe3ca.
+  Installed==final-linked; independentARM64 decode99/2608 -> WirelessStart ->
+  PMIFProbeStart -> GPUreport; strictopen/read8 zeroB/BLcallers. Patch0224
+  reconstructsnewcanonical3 and appliesactual2607baseline; ID bumpedseparately.
+- Packagingguard now fixed18sourcecopies; entirepayload bindsactualinstalled
+  kernel, neveroldreferencekernel. Image7110656B SHA952928b3e4a4044fccdda6c16e7816a32ee58d771c0dc1dacba817ed874b53bd.
+  Payload16827200B SHAc3cbaf03acbfef75099f36e60bdc82eac9e4129d9b210aed2fa7199fe5ae7155.
+  Nativebuild/image/payloadguardlogs, kernel2608-manifest.json and allraw
+  reports stayignored research/matisse/20261113-wireless/. Independentfull
+  repack/10segments/actualkernel/ADT/cmdline/ramdisk/signature/frozen2317shim
+  reviewPASS. Reportindependent2608-image-runner-review.json SHA256
+  16ccb2be84b0b5567b3c8fc051d7346da9661eb40bd54cbd202035c74090aa03.
+- Runnerwireless2608-run-once.py15883B SHAe72d249fec0af8c5c09e30b31edd44c77e2a96e3f647e905041b2e3bc83ee41d;
+  predictedfull64MiBtrialpartition3f876fbb7259a2ec17281d8a4991f020523276e6d79610b42945d45d0c205292.
+  IndependentASTreview confirms exactimagehash/size,deviceidentity/geometry,
+  sharedlock, baselinehash/journalbeforewrite/readback/finallyfullrestore kept.
+  Readonlypreflight2608PASS, currentbackupfullSHA unchanged. No2608journal or
+  newdevicewrite. Exactapproval stillneeded perAGENTS beforetemporaryboot_a
+  +existingdiagnostictail writes; trialincludesonePMIFreadACC/normalCLR only.
+  UserreturnsPower+VolumeDown after~30s;full64MiBrestore/hash remainsmandatory.
+- Focusedaudits inprovider-register-audit/pmif-transport/backend-contracts/:
+  productionMPU module+LK onlyOR masks, no region->SID/address/polarity table;
+  asyncglobalIRQhandlers clearentireflagbitmaps, no reliablecurrent-read
+  errorattribution; fourclkstatuswords can showmux/gates only,notwaveformor
+  continuoushandoff. AP DT/debug channel assignment pluslocalexclusion support
+  boundedrawexperiment, NOT strictproofbits. Fourtrustedreadcontracts remain.
 
 NEXT offline: establish actual PMIC selector/mode/enable/settling/ownership and
 clock26/52MHz/provider/security backend contracts (currentRCbit0=1 confirmed2607),

@@ -30,6 +30,7 @@ WIRELESS_FILES = (
     'mt6983_conninfra.c', 'mt6983_conninfra.h',
     'mt6983_conninfra_power.c', 'mt6983_conninfra_power.h',
     'mt6983_pmif_read.c', 'mt6983_pmif_read.h',
+    'mt6983_pmif_probe.c', 'mt6983_pmif_probe.h', 'sweet_pmif_probe.c',
     'mtk_bt_firmware.c', 'mtk_bt_firmware.h',
     'mtk_bt_h4.c', 'mtk_bt_h4.h',
     'mtk_btif_pio.c', 'mtk_btif_pio.h',
@@ -71,7 +72,7 @@ def verify_sources(build_root, canonical_dir=CANONICAL):
     canonical_dir = Path(canonical_dir)
     names = {p.name for p in canonical_dir.iterdir() if p.suffix in ('.c', '.h')}
     if names != set(WIRELESS_FILES):
-        raise VerificationError('canonical wireless C/H inventory differs from the fixed fifteen files')
+        raise VerificationError('canonical wireless C/H inventory differs from the fixed eighteen files')
     result = []
     for name in WIRELESS_FILES:
         canonical = checked_file(canonical_dir / name).read_bytes()
@@ -233,7 +234,7 @@ def verify(build_root, image_path, adt_path, cmdline_path, build_id, *, canonica
         if verify_sources(root, canonical_dir) != sources or verify_build_id(root, build_id) != identity:
             raise VerificationError('build sources changed while being verified')
         evidence.update({'verified': True,
-                         'scope': 'All fifteen source copies and complete embedded payload match actual installed kernel, ADT and cmdline.',
+                         'scope': 'All eighteen source copies and complete embedded payload match actual installed kernel, ADT and cmdline.',
                          'canonical_sources': sources,
                          'adt': {'path': str(adt_path), 'bytes': len(adt_blob), 'sha256': sha256(adt_blob)},
                          'cmdline': command,
