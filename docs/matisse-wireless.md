@@ -109,9 +109,62 @@ MCU/BT 头。原厂取地址字段的中间两字节作偏移。
 其校验和匹配也不代表可以加载。结果见忽略目录
 `bt-firmware-audit.txt`，全部文件大小和哈希见 `firmware-manifest.json`。
 
-**尚未选择加载固件。** 现场 `_t` 与此旧参考只取 flavor 首字符的
-代码不完全一致，还需核对设备正在使用的驱动版本、ECO 和完整的
-命名逻辑。不得通过文件名相近、日期较新或校验成功就自动选定。
+进一步离线核对本机历史 Android 启动日志，原厂明确报告 flavor `_t`，
+加载 `soc7_0_ram_mcu_1_t_1_hdr.bin` 和 `soc7_0_ram_bt_1_t_1_hdr.bin`。
+随后出现 BGF `0x02060000`、MCU ready `0x1d1e`、WMT 上电成功及
+`BT turn on OK`。同一日志也加载 WLAN 的
+`soc7_0_ram_wmmcu_1_t_1_hdr.bin` 和 `WIFI_RAM_CODE_soc7_0_1_t_1.bin`。
+
+| 历史 BT 固件组合 | 离线文件字节数 | EMI payload 半开区间 | 日志构建时间 |
+| --- | --- | --- | --- |
+| `soc7_0_ram_mcu_1_t_1_hdr.bin` | 147,120 | `[0, 0x23e80)` | `20231221180958` |
+| `soc7_0_ram_bt_1_t_1_hdr.bin` | 600,360 | `[0x5bc00, 0xee4f8)` | `20231221181153` |
+
+离线文件的头部、偏移、长度和构建时间与日志吻合，各文件 SHA256
+已保存；历史日志本身没有加载文件的完整哈希，因此不能宣称当时
+加载内容已逐字节验证。证据、26 处日志行号及文件哈希保存在忽略
+目录 `historical-firmware-selection.json`，并通过独立复核。
+
+历史 Android EMI 基址是 `0x8e500000`，当前 Recovery FDT 则是
+`0x8f800000`；不可照搬历史物理地址。**当前 XNU 没有加载固件或
+读取实际 ROM/ECO。** 这组历史证据用于选择后续候选，不能替代当前
+控制器验证。
+
+离线提取的实际生产模块 `bt_drv_6983.ko` 进一步证实完整 flavor
+字符串会传给 `%s%s_1_hdr.bin`，因此 `_t` 会保留；旧开源参考只取
+首字符的疑点已经解决。模块 SHA256 为
+`54017e3d9bf6f6c135d747e10cb0a97208d1fcf740a9b0952e2942f24985cf47`。
+ELF 字符串、重定位和反汇编证据在
+`vendor-module-audit/firmware-selection-evidence.json`。
+历史 WLAN ECO 为 E1；这些离线证据不表示当前 Recovery 加载了该
+模块，也不表示已经在 XNU 中读到当前 ECO。
+
+## BTIF 主机传输的接入条件
+
+AP 侧 BTIF 主机实现来自另一份固定参考：
+[MiCode/Xiaomi_Kernel_OpenSource `270b849`](https://github.com/MiCode/Xiaomi_Kernel_OpenSource/tree/270b84910b941bf75490fccdb5fb2b3021dd7cbf/drivers/misc/mediatek/btif/common)。
+六个参考文件及哈希保存在 `btif-host-reference/source-manifest.json`。
+原厂默认 TX/RX 都用 8 KiB coherent DMA vfifo；PIO 是已有路径，
+实际硬件 FIFO 为 TX 16 字节、RX 8 字节，不能按整包无限写入。
+
+原厂控制流程先完成 Conninfra 上电与 2.4 GHz 预校准，复制 MCU/BT
+固件到 EMI，再启动 BGF 并验证 ROM ready `0x1d1e`，最后打开 BTIF。
+驱动 ownership、时钟保持和深睡状态也是传输的前提。AP 三寄存器
+快照不满足这些条件，当前没有打开 BTIF。
+
+移植时需要保留的硬件语义和退出约束：
+
+- RBR/THR 使用 8 位访问；IIR 读取和 FIFOCTRL 写入共享 `+0x08`，
+  不得把读出的 IIR 当作 FIFOCTRL 配置进行通用 read-modify-write。
+- TX DMA 和 RX DMA 的清中断语义不同；STOP 与 FLUSH 不能同时设置。
+  DMA 停止超时必须返回失败，在确认 DMA 空闲前保持缓冲区和映射。
+- 将 ownership 交给固件时，ownerSync 会提前变化；必须等待独立的
+  完成事件，不能据此立即关时钟。反向取得 ownership 也有独立确认。
+- 接收循环必须有预算和准确的已消费字节数。原厂 RX 计数及停止
+  超时返回值存在缺陷；后续以可注入 I/O 的实际 C 测试验证新实现。
+
+具体源文件行号和下一步 PIO 范围保存在忽略目录 `btif-host-audit.md`。
+DMA 内存分配、IRQ、时钟和所有权状态机仍需后续硬件接入。
 
 ## 本次代码
 

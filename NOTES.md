@@ -33,7 +33,8 @@ a362bee38655f234d8ba4d5e24ccaa465254aef1. Offline existing vendor_a EROFS yielde
 SOC7 WiFi/MCU/BT firmware variants.10 MCU/BT checksums match vendor's signed-high
 fold algorithm;9 descriptors accepted; legacyBT1a rejected for ignored low
 address0x11. Current BT offset0x5bc00, not obsolete disabled source0x100000.
-No firmware variant has been selected or loaded. AP HOST WFDMA is0x18024000;
+No firmware has been loaded in XNU. AP HOST WFDMA is0x18024000;0x18402000 is
+MCU DMA, not AP HOST rings. Independent BT/docs review passed.
 Historical Android target log independently records flavor `_t`, loads
 `soc7_0_ram_mcu_1_t_1_hdr.bin`, `soc7_0_ram_bt_1_t_1_hdr.bin` and
 `soc7_0_ram_wmmcu_1_t_1_hdr.bin`; it reaches BGF `0x02060000`,
@@ -41,7 +42,16 @@ MCU `0x1d1e`, WMT success and `BT turn on OK`. Offline headers match
 sizes/SHA/address/offset/payload. This is historical evidence only;
 its EMI `0x8e500000+0x7e0000` differs from live `0x8f800000+0x800000`,
 and does not prove current XNU firmware execution.
-0x18402000 is MCU DMA, not AP HOST rings. Independent BT/docs review passed.
+Actual cached vendor BT module SHA54017e3d...5cf47 uses the entire flavor
+string with `%s%s_1_hdr.bin`, resolving old source's first-character mismatch.
+Historical WLAN ECOE1 and actual RAM_CODE_t load are logged; current live
+ECO remains unprobed. Evidence in ignored `vendor-module-audit/`; old log
+does NOT supply complete hashes of the files Android loaded.
+BTIF host source pinned MiCode/Xiaomi_Kernel_OpenSource rubens-s-oss
+270b84910b941bf75490fccdb5fb2b3021dd7cbf; source hashes and exact hazards in
+`btif-host-reference/` and `btif-host-audit.md`. BGF ROM/ownership/clocks must
+precede transport; mock-only budgeted PIO core is being prepared separately,
+not integrated into frozen2601. DMA/IRQ/power/clock control remains unfinished.
 
 Frozen2601 candidate under `research/matisse/20261113-wireless/`:
 - `kernel2601.development.sweet`,16807704B, SHA256
@@ -73,7 +83,6 @@ Capture fresh SWEET CONN/2601 identity, then implement conninfra power/clock/EMI
 WFSYS WFDMA firmware command path and BTIF/BGF. HOST_GATES_OPEN does NOT establish
 CONN off-domain clocks; vendor fresh clock detector+IP checks remain required.
 iOS Apple80211 and Bluetooth controller ABI, scan/connect/pair remain unfinished.
-
 
 
 ## >>> UI FREEZE 2026-11-13: 25F1 DIAGNOSTIC READY; AWAIT EXACT TRIAL APPROVAL <<<
