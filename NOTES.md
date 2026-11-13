@@ -181,12 +181,20 @@ Offline2603 implements the evidence fix; new patch0219:
   Recovery/matisse/slot_a/unmounteduserdata/geometry and sharedlock guard pass.
   No2603 trial journal/partitionwrite/reboot; current Recovery restored state
   remains.2601 approval does NOT authorize2603. Frozen2601/2602 preserved.
+- Code committed864dc9f. Final independent image/runner review PASS:
+  independent-image-runner-review2603.json SHA256
+  f809b118117fc7608c3c22d25b1ffc564273971e8a468e1e986e51f0af7d9ae6.
+  Separate full repack reproduced2603 image/payload byte-exact; all10MachO
+  segments, exactADT/rootro/cmdline, frozen2317ramdisk/signature/fullbackup and
+  composite64MiB checked. Runner logic matches2601 apart from2603/hashes/comment.
+  Binary audit confirms all450..456 paths,453-load-dmb-454 andunmap-before456;
+  sole actualBL toStart followsmark99/build2603 and precedesGPU report. Evidence:
+  kernel2603-wireless-binary-audit.{json,asm}. No review device actions.
 - Artifacts under research/matisse/20261113-wireless/: kernel2603-manifest.json,
   build2603-final.log, build2603-image.log, tests2603-final.log, preflight2603.log,
   trial2603-manifest.json. Device dumps/firmware/IDs stay ignored.
 
-NEXT: after final independent image/runner/binary review, request specific2603
-approval for exact image96989704 temporary boot_a +existing userdata-tail writes,
+NEXT: request specific2603 approval for exact image96989704 temporary boot_a +existing userdata-tail writes,
 manual fastboot return/full64MiB restore/hash verification. Recheck fresh
 preflight/lock after approval, then run only that exact image. No approval yet.
 HOST_GATES_OPEN does NOT establish CONN off-domain clocks; vendor fresh clock
