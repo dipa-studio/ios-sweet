@@ -12,8 +12,8 @@ Savedaftermarks54/build2605, wireless15records450..461 byteidenticalbefore;
 zero464..469. Only1tailbytechanged(code86displaycallscounter);consoleold2523.
 Do not infer freshPMIF/AP/RC values or hardwarefailure. User informed plainly.
 Image66394dfa andraw evidence frozen; exactapproval consumed, no nextwrite.
-Nextoffline: bindcorrectbuildkernel+allpayloadsegments andfreshbuild2607,
-independentreview before requesting any correctedimage trial confirmation.
+Corrected2607prepared: actualbuildkernelbound, completepayloadguard+independent
+machinecode/fullshimrepack reviewed; no2607run. Exactnewimageapprovalpending.
 Evidenceignored wireless2606-trial/conn-ap/, trial2606-manifest.json.
 
 ## SHARED DEVICE STATE: WIRELESS2605 COMPLETE/RESTORED; RC SELECTOR CAPTURED
@@ -502,6 +502,22 @@ Corrected2607 preparation and image-identity guard (offline after2606restored):
   stillpending. Readonlypreflight2607exit0; currentfullbackupSHAc4b70daf...ec707d8.
 - Frozenold2606evidence andnew2607manifests/logs remainignored. NoCIrun:
   forkActionsdisabled/priorHTTP422. NoPMIFcommand/radio/firmwarewrites.
+
+2607 final review handoff (no trial yet):
+- Code/guard commit06569ef, correction/result commitc1fe8b6; user informed of
+  priorpackagingerror andcomplete2606restoration. IndependenthostreviewPASS:
+  full10segments/payload/frozenloader+11objects/ADT/cmdline/ramdisk/signature/
+  fullimage byteexact, actuallinkedbuild2607 andtenPA; noPMIFcorecallers.
+  independent2607-image-runner-review.json SHA256
+  e74e4066791da12be5005794fb40fb7a019b3182ecc867996be6f5f0280f7f47.
+  RunnerexactIH/BH/PHandapproval/journal/sharedlock/fullrestoreguardsPASS.
+- Guardindependentreview no blockers; actualwrong2606negativeexit1 andcorrect
+  2607positiveexit0. Toolscopeonlypayloadidentity; independentfullshimreview
+  suppliesremainingidentitychecks. 15guardtests+5embedtests/140wirelesstestsPASS.
+- CurrentdeviceRecovery,fullboot_a c4b70daf...ec707d8 independentlyrestored;
+  freshreadonlypreflight2607PASS. Trial2607 NOTexecuted, nojournalcreated.
+  Neednewexact2607imagefbed473b...815160e4 confirmation perAGENTSdestructive
+  step rule; old66394dfa approval wasexecuted/restored, not reused.
 
 NEXT offline: establish actual PMIC selector/mode/enable/settling/ownership and
 clock26/52MHz/provider/security backend contracts (currentRCbit0=1 proven2605),
