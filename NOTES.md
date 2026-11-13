@@ -306,6 +306,94 @@ sweetfb_hold_us=14500 sweetfb_lead=300` in later GPU images.52 tests pass.
 Trial completed with full64MiB boot_a restoration independently verified.
 Details/hashes under DISPLAY COMPLETE below. No new write is authorized.
 
+## >>> GPU FOLLOW-UP 2026-11-13: 2523 CANDIDATE/PREFLIGHTS READY; AWAIT EXACT APPROVAL <<<
+
+User said continue after2522. Completed PING suppression committed48ed360:
+normal transport retains first successful CPU-boost PING, retries failures,
+and preserves per-call gputrace diagnostics; atomic flag handles concurrent
+first calls.34 actual-C transport/fence ASan/UBSan tests pass;3 old/wrong
+mutations rejected; independent review passes. No device speedup measured.
+Mesa2523 full local arm64/iOS16 build exit0, strict signature/dependencies pass,
+15,724,416B SHAcb3a7dc8338805ff8e86beff27ee054662625aa1405f93e6a58e85efb33a02e3.
+Transportd576f6dd...b7d58c includes2d27cff wait-deadline fix omitted in2522;
+compiled copy matches canonical. Kernel remains frozen2522; no new kernel
+build/CI run. New2523 image built locally, same kernel/display args, not booted.
+
+Fresh post2522 Recovery snapshot completed251.621s:20 changed128MiB chunks,
+all128 chunks verified twice, no device write/mount/temp capture/reboot.
+16GiB SHA88cebf0d39a8b968b2962b5192685f6f2cefd9b27ca4ac0d12e63c231374e913.
+Mesa2522/app5files confirmed still present. Both current LaunchServices stores
+and IconState lack benchmark identifier; stock app identifiers are present.
+This supports unregistered app but is not a semantic runtime query. Launchd
+log identifies2522; no bench launch recorded. Raw HFS confirms appUID501:GID20;
+cache/System/Library/xpc/launchd.plist UID0:GID80/0644/CNID276440. owners-off
+stat masks on-disk ownership; cache must be overwritten in-place to preserve it.
+
+Fixed-target registration helper +native once launcher built/signed arm64;
+19 actual C/Objective-C ASan/UBSan checks pass. Query default, absent-only
+register, separate open acceptance, mobile501, runtime ABI validation and15s watchdog. LS runtime
+authorization remains unverified. Initial preparation stopped BEFORE edits
+because root lacks/bin/sh; native launcher removes that dependency. It delays
+65s, requires real/effective mobile501, reserves/fsyncs exact O_EXCL marker,
+opens exact logs O_EXCL/O_NOFOLLOW, execs only --register (no auto-open).
+Marker existing safely skips; no log overwrite. Source committedd4cadae.
+Helper90896B SHA21b33f34c1c337c77fae2fcaee0d9bf2b04f1e95089697516502162fd6d5eff1;
+launcher68928B SHA6cb4c49e88f0f43f811749a222ee032984515fd3d468821a8eba3a5dceecc068.
+
+Host candidate finished; only Mesa replaced, two diagnostic executables added
+and ONE exact mobile cachedLaunchDaemons job added in-place. App+GLES bridge
+unchanged; cacheCNID276440/UID0:GID80/0644 independently verified after detach.
+Root candidate fsck_hfs -fn exit0/volumeOK; after SHA256
+ a2a361df76a4a4d087ec16d1bcca126c859545604a2e7db4b5c00e343868e113.
+Delta169runs/14,716,928B; exact manifest SHA256
+ f6198d4f91103a0f53bdb5170a36f1c0de8ec9f80b1a6c598efd2ca6efd9047b.
+Default READ-ONLY root preflight exit0:169/169 preimages and whole current
+16GiB root match snapshot88cebf0d...4e913, execute=false. No apply journal.
+Image shim2523-te/matisse-shim-gpu2523.img,26750976B, SHA256
+9b749bb73224374e96a9ac3710be2a1c900ca1d67e4c97075150982530771cc3;
+expected complete64MiB trial boot_a SHA256
+402edd2ba2a9fa1be08dd2ea67aaf1521fd650fb2b6e8ebe7b2d9f5af1fdc95b.
+Image independent30checks pass, all10 kernel segments identical2522. Only
+sweettrial differs in fullcmdline; exact2518 display/async1/DVFSoff preserved.
+Complete boot_a restore backup SHA c4b70daf...ec707d8. Default read-only boot
+preflight exit0; exact image/backup/currentfullbootbaseline verified.
+Root apply SHA256 dfc15432a8cc90e0e57cbb3b48cb724382811ea6591b9243d789d7142bba95cf; bootrunner SHA256
+9afc64c496c7bb754774a0dba7985d1baefe47d27a79ae12afc60b24f4ff5c18.
+Final bootrunner repair adds file/parent fsync before any partition write;
+52 isolated IO-failure checks pass. Two fastboot reboot results now check
+returncode and both output streams. Repaired runner read-only preflight exit0;
+preflight-boot-final.json records the observed result. Image/delta unchanged.
+Final independent runner/delta review has no blockers; current runner9afc64c4,
+reportindependent-runner-delta-review2523.json SHA2ba2e7ca...ab57d1b.
+52-check durability report SHA689006fb...5dd67d. Use ordinary python3, never -O.
+Final candidate cross-check rerun passes1219 checks with current runner:
+final-review2523.json SHA99ed5815...a4b34b. Independently recomputed both16GiB
+root hashes, all169 delta runs and338 retained payloads; exact cache metadata,
+arm64 signatures and launchd semantics verified. Earlier3640 report archived
+as final-review2523-before-durable.json. trial2523-manifest.json pins current
+reports, exact proposed actions/commands and device_writes_authorized=false.
+Shared lock, exact approvalhashes, durable before-write journals, fullroot and
+fullpartition checks, restore-only and full64MiB recovery retained. No2523 boot
+journal/install exists; no2523 device write/reboot performed.
+
+Artifacts under ignored research/matisse/20261109-resident-gpu/gpu-perf2523-audit/:
+{snapshot-after2522.json,app-after2522.json,raw-hfs-after2522.json,mesa2523/,
+app-registration/,tests-transport.log,app-registration-tests.log,build-mesa.log}.
+Preparation/apply/native-once independent review passes28 host/mutation
+checks. Confined paths reject ancestor/final/dangling symlinks. Candidate was
+made with recordedpreparecf5881ad; later hardenedprepared7094cdb was NOT used
+to regenerate candidate. Raw HFS independently proves all4candidate paths and
+ancestors nonsymlink; frozen candidate/delta hashes remain unchanged.
+
+NEXT: request specific2523 approval: install/retain this exactdelta (Mesa+helpers+singlecache
+entry), run targeted once-registration, temporary2523 boot_a trial+fullbackup
+restore. Capture helper log/registration/icon/app execution evidence via fresh
+posttrial snapshot; registration success/benchmark speed not yet established.
+Generic continue has not authorized this new partitionwrite. Current device
+Recovery/fullbootbaseline/Mesa2522 confirmed bypreflights (other wireless2601
+trial also completed/restored meanwhile; see its separatehandoff). Preserve
+other chats' wireless/UI changes; no GPT/modem/recovery/bootloader/persist write.
+
 ## >>> GPU PERFORMANCE 2026-11-13: 2522 COMPLETE; FENCE ERROR FIX VERIFIED; NO FRAME SPEEDUP ESTABLISHED <<<
 
 Current human answered “可以” to the concrete2522 request: install+retain the
