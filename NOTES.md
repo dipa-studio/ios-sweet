@@ -366,7 +366,9 @@ firmware power writes. Old2603 approval is not reused.
   0x104014e5, bit0=1 currentRCbranch. All3mappingsreleased, cleanupobserved.
   This is sequentialAPevidence only, not26/52MHz/rails/ownership/firmware proof.
   Fulltail948changedbytes, confinedfinal4KiBmarks; before/afterconsole identical
-  stale2523. NoPMIF/radio/firmwarewrites. Decoder independentresultreview next.
+  stale2523. NoPMIF/radio/firmwarewrites. Independent saved-evidence reviewPASS:
+  independent2605-bluetooth-results-review.json SHA256
+  30c3937504fa61c150d965e554ab86da1f5fb975efb2db6d3c203fd337b1bac9.
   Artifacts trial2605-{manifest,results}.json, kernel2605-manifest.json,
   build2605-{final,image}.log, preflight2605.log, tests2605-final.log ignored.
 
@@ -380,6 +382,14 @@ selector write. VOCAL metadata is not a proven fine-adjust path. Evidence and
 reproducible verify-evidence.py are ignored under
 research/matisse/20261113-wireless/provider-register-audit/mt6363/;
 physical voltage, current PMIF ownership/permissions and settling remain unknown.
+MT6685 parent source+cachedmodule establish16-bitaddress/8-bitvalue; DCXO0x07f4
+is onebyte. BUT consumerbinary mapsbit0=1to52MHz, fixedclkbufv1 prints26MHz
+forbit0=1. Preserve raw+bit, resolve actualprovider mapping beforefrequency
+claim. Fullreportprovider-register-audit/provider-register-audit.md SHA256
+ eb6a64a3552e98581bbebf8fe7ef63ae994e3e697bb5f0a156530e0461fd5dfe;
+MT6363 machineevidence d6f22d2c31eea729c360a7f5ce1a37a5aef4c6391c30e37f91ffb044ace0c1c7.
+Root reranverify-evidence.py exit0; currentproductionprovider pairing remains
+unproven. Coreheader1.35Vcomment describesconsumerrequest, notvalidselector.
 
 NEXT offline: establish actual PMIC selector/mode/enable/settling/ownership and
 clock26/52MHz/provider/security backend contracts (currentRCbit0=1 proven2605),
