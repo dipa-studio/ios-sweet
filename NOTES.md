@@ -13,7 +13,7 @@ Device is in Recovery. Mesa2522 b70d...801a is retained; old25f1 cannot assume
 its original2521 Mesa baseline. This approval is consumed; no later25f1/2601
 or rebuilt Mesa write is authorized. GPU analysis/results below.
 
-## WIRELESS PORT 2026-11-13: 2601 REVIEWED; AWAIT EXACT TRIAL APPROVAL
+## WIRELESS PORT 2026-11-13: OFFLINE 2602 PASSES; AWAIT EXACT 2601 TRIAL APPROVAL
 
 User requested WLAN and Bluetooth porting. Actual target is matisse/MT6983.
 Implemented shared AP-only CONNSYS gate capture (3 reads, no CONN mapping or
@@ -64,8 +64,31 @@ does NOT supply complete hashes of the files Android loaded.
 BTIF host source pinned MiCode/Xiaomi_Kernel_OpenSource rubens-s-oss
 270b84910b941bf75490fccdb5fb2b3021dd7cbf; source hashes and exact hazards in
 `btif-host-reference/` and `btif-host-audit.md`. BGF ROM/ownership/clocks must
-precede transport; mock-only budgeted PIO core is being prepared separately,
-not integrated into frozen2601. DMA/IRQ/power/clock control remains unfinished.
+precede transport. DMA/IRQ/power/clock control remains unfinished.
+
+Additional offline implementation committed `240aa1d`:
+- `mtk_btif_pio.{c,h}`: injected IO only, TXFIFO16/threshold8 and IIR0x44
+  bounded RX+H4; confirmed partial counts and sticky unknown-completion failure.
+  begin attests external BGF/clock/driver-owner/PIO/DMA-stop/GIC prerequisites;
+  retains RX indication, no sleep/clock release while active. No direct mapping
+  or register initialization, no hardware startup hook.
+- `mtk_wifi_firmware.{c,h}`: explicit ConnacV2 common36B/region40B and SOC7
+  WMMCU single48B ROM EMI formats. NOT_DOWNLOAD still occupies input bytes;
+  rejects encryption/compression/unsupported layouts and checks address/bounds.
+  CRC/ECO remain raw unchecked metadata, release TLVs bounded/opaque, no load.
+- Patch0218 installs all4 new canonical files and builds both C objects only;
+  verified apply and byte-exact reconstruction. Frozen0217/2601 unchanged.
+- 43/43 targeted tests pass, C under ASan/UBSan: original28 +7 PIO +8 WLAN;
+  includes all26TX/22RX IO-failure boundaries and3000 metadata mutations.
+  Both cores independently reviewed; strict iOS16 arm64 single-file compiles
+  pass.4/4 real cached WLAN files parse under sanitizers; no firmware copied
+  to device. Report `wifi-firmware-audit.json`, log `tests-final43.log`.
+- Full isolated native CLT2602 kernel make install exit0, new symbols verified,
+  all11 canonical wireless C/H copies match, prior GPU runtime/VM unchanged.
+  `kernel2602.development.sweet`,16807976B, SHA256
+  af884f52d5ad100861a3dd3255c63bc8e99c87395e83fb02de14852828dd9b30.
+  Logs/manifests `build2602-final.log`, `kernel2602-manifest.json`; no CI run.
+  No2602 boot image created or hardware trial; no automatic radio enable.
 
 Frozen2601 candidate under `research/matisse/20261113-wireless/`:
 - `kernel2601.development.sweet`,16807704B, SHA256
@@ -84,15 +107,19 @@ Frozen2601 candidate under `research/matisse/20261113-wireless/`:
   5de13a08741fe96c19fd5af52342f0691f54e4d3b0e267683fb5e3e2ddac5163.
   Shared device lock, exact image approval, Recovery/slot/geometry/baseline
   guards and journal-before-write; full64MiB backup restored/hash-verified.
-  Read-only preflight passed, live boot_a matched complete baseline SHA above.
+  Read-only preflight rechecked after shared2522 trial: exit0, live boot_a
+  still matched complete baseline SHA above (`preflight2601-latest.log`).
   Independent image/runner review passed: all10 loadable Mach-O segments,
   embedded ADT/cmdline/ramdisk/signature and predicted partition hash verified.
 
 NEXT: obtain specific human2601 approval covering temporary boot_a write,
 existing diagnostic tail writes and full backup restoration. User must return
 to fastboot with Power+VolumeDown after~30s; runner restores, reboots Recovery,
-and clears restore_pending ONLY after full64MiB hash matches. No2601 execution
-or new device partition write/reboot/mount/module load is authorized/performed.
+and clears restore_pending ONLY after full64MiB hash matches. Human2601 approval
+request remains pending. No2601 execution or device partition write/reboot/
+mount/module load is authorized/performed by this wireless work. Shared handoff
+reports Mesa2522 retained;2601 has GPU disabled and measures early AP gates,
+not current UI/GPU performance. Repeat preflight after any intervening trial.
 Capture fresh SWEET CONN/2601 identity, then implement conninfra power/clock/EMI,
 WFSYS WFDMA firmware command path and BTIF/BGF. HOST_GATES_OPEN does NOT establish
 CONN off-domain clocks; vendor fresh clock detector+IP checks remain required.
