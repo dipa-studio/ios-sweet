@@ -49,7 +49,7 @@ Device is in Recovery. Mesa2522 b70d...801a is retained; old25f1 cannot assume
 its original2521 Mesa baseline. This approval is consumed; no later25f1/2601
 or rebuilt Mesa write is authorized. GPU analysis/results below.
 
-## WIRELESS PORT 2026-11-13: 2603 COMPLETE/RESTORED; AP GATES BLOCKED
+## WIRELESS PORT 2026-11-13: POWER CORE COMPLETE; 2603 AP GATES BLOCKED
 
 User requested WLAN and Bluetooth porting. Actual target is matisse/MT6983.
 Implemented shared AP-only CONNSYS gate capture (3 reads, no CONN mapping or
@@ -283,16 +283,47 @@ PMIC provider register/selector/enable handshakes and ownership still unfinished
 do not substitute the touch VRF18_AIF/VTP rails. Current caches declare no
 conninfra supply phandles; named regulator lookup is separate provider work.
 
-NEXT offline: implement an injected/no-MMIO Conninfra transaction model with
-explicit backend, clock/rail/owner prerequisites, bounded waits, first-error
-and uncertain-completion tracking. Port actual PMIC/provider behavior only
-after its handshake and current board controls are established. AP gates are
-blocked; do not simply clear TX protection or access0x180... Any next hardware
-candidate needs concrete build/review and separate user approval. Current exact
-2603 trial complete/restored; commits51568e9/fe981eb record results and audits.
-HOST_GATES_OPEN does NOT establish CONN off-domain clocks; vendor fresh clock
-detector+IP checks remain required. Conninfra power/clock/EMI, WFSYS WFDMA,
-BTIF/BGF hardware startup and iOS network/Bluetooth ABI remain unfinished.
+Offline power transaction core completed and committed8b303e9:
+- New canonical mt6983_conninfra_power.{c,h}, patch0220 adds one build object
+  only. No real board backend, MMIO, mapping, firmware, startup hook or radio
+  enable. Nine external/current board/provider/PMIC/clock/pinmux/security/
+  owner/off+protect-baseline/vote-policy attestations required before callbacks.
+- Request-once + bounded observation, first-error and separate cleanup-error,
+  acquired/not-confirmed-released ledger and unknown-completion mask. Unknown
+  completion stops without automatic cleanup/replay. Normal off first confirms
+  ALL bus protections, then complete domain-off, before own dependency votes
+  release. Protection/off-ACK/PUT failure retains resources, recovery-required.
+  held is historical: uncertain takes precedence; never blindly repeat PUT.
+- Separate forward/cleanup deadlines+callback budgets; per-op polls; cross-phase
+  monotonic checks/overflow; stalled clock bounded. Backend callbacks must be
+  prompt; the core cannot preempt them or prove real electrical sequencing.
+-75/75 targeted tests pass, actualC ASan/UBSan:13 new power cases exercise all
+  request/observe/cleanup faults, shared peers, first+cleanup failures, max1024
+  callback/poll/clock boundaries, malformed outputs, reentry and terminal no-I/O.
+  Independent source+harness review passed;7 dangerous mutations rejected.
+- Strict iOS16 arm64 single-file compile passes. Isolated nativeCLT complete
+  make install exit0;13 canonical files byte-exact. Prior11 wireless and UFS/
+  GPU/platform sources match frozen2603. Public power entries have no direct
+  B/BL callers in linked text. No newCI run (fork Actions disabled, prior422).
+- Offline kernel2604.development.sweet16808136B SHA256
+  be97e1de29ca227a5be68e66be06fd2906433896cf941d901a7982fefd11f7b1.
+  Artifact label only: UFS SWEET_BUILD_ID still2603. NO2604 boot image/trial.
+  Frozen2601/2602/2603 intact. Evidence kernel2604-manifest.json,
+  build2604-final.log, tests2604-final.log under ignored wireless directory.
+- No device query/write/boot/radio action in this implementation milestone.
+  Latest shared-device state at top of NOTES remains authoritative.
+
+NEXT offline: establish actual PMIC selector/mode/enable/settling/ownership and
+clock RC/LG+26/52MHz/provider/security backend contracts, then implement and test
+board-specific adapters. Runtime-PM/genpd and fallback POS must remain distinct;
+current Recovery provider binding/binary and XNU ownership still unverified.
+AP gates are blocked; do not simply clear TX protection or access0x180...
+Any next hardware candidate needs concrete build/review, fresh build ID and
+separate user approval. Exact2603 trial complete/restored; no later image or
+radio power/firmware write authorized. HOST_GATES_OPEN does NOT establish CONN
+off-domain clocks; vendor fresh clock detector+IP checks remain required.
+Real Conninfra power/clock/EMI, WFSYS WFDMA, BTIF/BGF hardware startup and iOS
+network/Bluetooth ABI remain unfinished; no scan/join/pair/data success claimed.
 
 ## >>> UI FREEZE 2026-11-13: 25F1 DIAGNOSTIC READY; AWAIT EXACT TRIAL APPROVAL <<<
 
