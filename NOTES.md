@@ -1,4 +1,44 @@
 # iOS 16 on sweet (Redmi Note 10 Pro, SM7150) - working notes
+## ACTIVE WIRELESS2609 COMPLETE: SIX SID4 RAW FIELDS, LOCAL BUILD ONLY
+
+2026-11-13: user requested local build; no CI dispatch and no device write.
+Added fixed six-target SID4 survey beside frozen2608 SID9 probe and strict reader.
+Targets are `0x1bcd, 0x1f2c, 0x1bd1, 0x1d07, 0x1b3f, 0x1d0b`; one boot-long
+consumed session, global100ms deadline, max256 polls per phase, first-failure
+sticky stop, ACC/RDATA/normal VLD_CLR only, no PMIC target writes or readiness
+claim. Survey markers 480..492 reserve 107 records; SWEET_MARK_MAX raised 160->170
+with compile-time `sizeof <= 4096` guard. Old SID9 probe and strict PMIF core are
+unchanged; both old probe args are explicitly rejected when survey is enabled.
+
+Local native CLT build succeeded (`research/matisse/20261113-wireless/build2609-final.log`):
+installed and linked kernel 16,825,832 bytes SHA256
+`71d53f61338b72deb11ad6eba5a99ae618a45bc2dfa526d586a5440aedf681aa`.
+Actual image `matisse-wireless2609.img` 7,114,752 bytes SHA256
+`490bfbd1304f4647530639d4df333179018369695fc2d8f3fb650f001aed56c7`;
+payload 16,827,744 bytes SHA256
+`71f69020db9311dbfdd858d773d6a3e501e0f9e1af8bdd6ecbdd29d98c8e764b`.
+Command line enables only `sweetpmifsurvey=1`, with `sweetpmifdiag=0`
+and `sweetpmifprobe=0`; root remains read-only. Predicted full boot_a SHA256
+`252d5a426f7c72de3f5724e41ced4c50d69fd80d59feb9e031dbbc1407d3a2e0` against
+complete restore backup `c4b70dafb0b8a69ce59f6a246c7bab5412827c80306dde6113cc483b9ec707d8`.
+Readonly preflight passed; this is preparation only and not hardware evidence.
+
+Offline validation: 144 targeted wireless/inventory/transport/decoder tests pass;
+full selected suite `tests2609-final.log` passes. Core/board C under ASan/UBSan
+passes, 193 generated board traces decode correctly, and 10 dangerous mutation
+variants are all rejected (`survey2609-preparation/mutation-results.json`).
+Packaging verifier passes with 21 canonical wireless C/H sources;
+`review2609-linked.json` directly checks patch application, installed==linked
+Mach-O, build marker `0x2609`, exact survey call chain, fixed commands and
+baseline table. No CI run ID. No trial approval requested or consumed.
+Changes committed locally as `5d46d7f` (`wireless: add fixed SID4 PMIF survey`).
+
+Next: use this concrete candidate for a separate user-approved temporary boot,
+only after reviewing the read-only preflight and restore plan. If run, six raw
+bytes remain UNVALIDATED until ownership, permission, error attribution and
+clock/provider contracts are independently established.
+
+
 ## SHARED DEVICE STATE: WIRELESS2608 COMPLETE/RESTORED; FIRST RAW PMIF READ OBSERVED
 
 Exactapproved2608 image952928b3 trialcompleted runnerexit0/manualfastboot90.5s.

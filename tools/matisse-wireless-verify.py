@@ -31,6 +31,7 @@ WIRELESS_FILES = (
     'mt6983_conninfra_power.c', 'mt6983_conninfra_power.h',
     'mt6983_pmif_read.c', 'mt6983_pmif_read.h',
     'mt6983_pmif_probe.c', 'mt6983_pmif_probe.h', 'sweet_pmif_probe.c',
+    'mt6983_pmif_survey.c', 'mt6983_pmif_survey.h', 'sweet_pmif_survey.c',
     'mtk_bt_firmware.c', 'mtk_bt_firmware.h',
     'mtk_bt_h4.c', 'mtk_bt_h4.h',
     'mtk_btif_pio.c', 'mtk_btif_pio.h',
@@ -72,7 +73,7 @@ def verify_sources(build_root, canonical_dir=CANONICAL):
     canonical_dir = Path(canonical_dir)
     names = {p.name for p in canonical_dir.iterdir() if p.suffix in ('.c', '.h')}
     if names != set(WIRELESS_FILES):
-        raise VerificationError('canonical wireless C/H inventory differs from the fixed eighteen files')
+        raise VerificationError('canonical wireless C/H inventory differs from the fixed twenty-one files')
     result = []
     for name in WIRELESS_FILES:
         canonical = checked_file(canonical_dir / name).read_bytes()

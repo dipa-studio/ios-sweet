@@ -212,6 +212,19 @@ NAMES = {
     477: 'PMIF probe raw RDATA returned: a=PA b=u32',
     478: 'PMIF probe report: a=subtype b=value',
     479: 'PMIF probe cleanup: a=unmapped mask b=0',
+    480: 'PMIF survey UNVALIDATED entry: a=ABI b=mode',
+    481: 'PMIF survey gate: a=reason b=0',
+    482: 'PMIF survey mappings: a=PMIF|MST mask b=0',
+    483: 'PMIF survey raw config: a=PA b=u32',
+    484: 'PMIF survey fixed SID4 target: a=index b=address16',
+    485: 'PMIF survey write intent: a=PA b=value',
+    486: 'PMIF survey write returned: a=PA b=value',
+    487: 'PMIF survey RDATA intent: a=PA b=0',
+    488: 'PMIF survey raw RDATA returned: a=PA b=u32',
+    489: 'PMIF survey item report: a=index<<8|subtype b=value',
+    490: 'PMIF survey session: a=completed<<32|result32 b=attempted count',
+    491: 'PMIF survey cleanup: a=unmapped mask b=0',
+    492: 'PMIF survey metadata: a=subtype b=value',
 }
 
 
@@ -238,6 +251,8 @@ WIRELESS_PMIF_PAS = {
     0x1c0159b0: 'MPU_ALL_RGN_EN',
 }
 PMIF_PROBE_CODES = frozenset(range(470, 480))
+PMIF_SURVEY_CODES = frozenset(range(480, 493))
+PMIF_SURVEY_TARGETS = (0x1bcd, 0x1f2c, 0x1bd1, 0x1d07, 0x1b3f, 0x1d0b)
 # This is the frozen 2607 observation baseline, not a ready/permission test.
 PMIF_PROBE_BASELINE = (
     (0x1c015000, 0x1), (0x1c015024, 0x1fbfff),
@@ -761,6 +776,257 @@ def decode_pmif_probe(records):
     return lines
 
 
+def _pmif_survey_item(index, rows):
+    """Validate one fixed-target raw ledger, without certifying PMIC data."""
+    if len(rows) < 9 or rows[0] != (484, index, PMIF_SURVEY_TARGETS[index]):
+        raise ValueError('missing or inconsistent fixed SID4 target')
+    reports = rows[-8:]
+    if [r[:2] for r in reports] != [(489, index << 8 | sub) for sub in range(8)]:
+        raise ValueError('item report must contain ordered index/subtypes 0..7')
+    values = [r[2] for r in reports]
+    if any(not 0 <= values[i] <= 0xffffffff for i in (0, 1, 2, 3, 4, 6)):
+        raise ValueError('item report scalar exceeds u32')
+    if not 0 <= values[5] <= 0xffffffffffffffff:
+        raise ValueError('item polls exceed u64')
+    if values[7] not in (0, 0x1c0158a8, 0x1c015880, 0x1c015894, 0x1c0158a4):
+        raise ValueError('item failed address outside transaction allowlist')
+    result, raw_error = _s32(values[0]), _s32(values[6])
+    flags = values[1]
+    if result not in (1, -3, -4, -5, -6, -7):
+        raise ValueError('unknown or impossible fresh item result')
+    if flags & ~0x7ffffff or flags & 0x3000000 != 0x3000000:
+        raise ValueError('item needs consumed session and initialized time')
+    slots = [(flags >> shift) & 15 for shift in (0, 4, 8, 12, 16, 20)]
+    if any(slot not in (0, 3, 7, 15) for slot in slots):
+        raise ValueError('inconsistent item attempted/returned/io_ok/timely flags')
+    initial, response, final, rdata, acc, clear = slots
+    wait, final_polls = values[5] >> 32, values[5] & 0xffffffff
+    if wait > 256 or final_polls > 256:
+        raise ValueError('item exceeds 256-poll phase limit')
+    if (result == 1) != bool(flags & 0x4000000):
+        raise ValueError('item OBSERVED flag/result disagree')
+    if (result == -3) != bool(raw_error):
+        raise ValueError('item callback error/result disagree')
+    if any(slot == 0 and value for slot, value in zip(slots[:3], values[2:5])):
+        raise ValueError('unattempted item STA has nonzero raw value')
+    if initial == 3 and values[2]:
+        raise ValueError('failed first initial callback cannot retain an old word')
+    if any(slot == 3 for slot in slots) and result != -3:
+        raise ValueError('failed IO flags need callback-error result')
+
+    events = rows[1:-8]
+    command = 0xc4000000 | PMIF_SURVEY_TARGETS[index]
+    template = [(485, 0x1c015880, command), (486, 0x1c015880, command),
+                (487, 0x1c015894, 0), (488, 0x1c015894, None),
+                (485, 0x1c0158a4, 1), (486, 0x1c0158a4, 1)]
+    if len(events) not in (0, 2, 4, 6) or any(
+            code != want[0] or pa != want[1] or
+            (want[2] is not None and value != want[2]) or not 0 <= value <= 0xffffffff
+            for (code, pa, value), want in zip(events, template)):
+        raise ValueError('unexpected item command/RDATA/clear sequence or value')
+    if bool(acc) != (len(events) >= 2) or bool(clear) != (len(events) == 6):
+        raise ValueError('item write flags disagree with callback records')
+    if bool(rdata) != (len(events) >= 4) or rdata not in (0, 7, 15):
+        raise ValueError('item RDATA flags disagree with returned raw observation')
+    if wait and acc != 15 or response and not wait or acc == 15 and not wait:
+        raise ValueError('item response polls require timely ACC')
+    if final_polls and clear != 15 or final and not final_polls or clear == 15 and not final_polls:
+        raise ValueError('item final polls require timely clear')
+
+    def idle(status):
+        forbidden = 14 | (1 << 18) | (1 << 17) | (15 << 11) | 0x30
+        return not status & forbidden and status & 0x41 == 0x41 and bool(status & 0x780)
+
+    def response_state(status):
+        return status & 14 == 12 and not status & (1 << 18) and bool(status & 1)
+
+    if acc and (initial != 15 or not idle(values[2])):
+        raise ValueError('item ACC needs timely healthy initial sample')
+    if rdata and (response != 15 or not response_state(values[3])):
+        raise ValueError('item RDATA needs timely FSM6/err0/en1 response')
+    if clear and rdata != 15:
+        raise ValueError('item clear needs timely RDATA')
+    healthy_complete = (slots == [15] * 6 and len(events) == 6 and wait and
+                        final_polls and idle(values[2]) and response_state(values[3]) and
+                        idle(values[4]))
+    if result == 1 and (flags != 0x7ffffff or not healthy_complete or raw_error or values[7]):
+        raise ValueError('OBSERVED item needs complete healthy raw handshake')
+    if result != 1 and healthy_complete:
+        raise ValueError('failed item contradicts complete healthy handshake')
+    if result == -6 and (initial != 15 or idle(values[2]) or any(slots[1:]) or
+                         wait or final_polls or events or values[7] != 0x1c0158a8):
+        raise ValueError('item initial refusal contradicts sampled status')
+    if result == -7 and (values[7] != 0x1c0158a8 or not (
+            response == 15 and not rdata and
+            (values[3] & (1 << 18) or not values[3] & 1) or
+            final == 15 and clear == 15 and
+            (values[4] & (1 << 18) or not values[4] & 1 or
+             (values[4] & 14 == 0 and not idle(values[4]))))):
+        raise ValueError('item protocol refusal contradicts sampled status')
+    if result != -7 and (
+            response == 15 and (values[3] & (1 << 18) or not values[3] & 1) or
+            final == 15 and (values[4] & (1 << 18) or not values[4] & 1 or
+                             (values[4] & 14 == 0 and not idle(values[4])))):
+        raise ValueError('sampled item protocol error cannot be another result')
+    return dict(index=index, result=result, flags=flags, slots=slots,
+                status=values[2:5], wait=wait, final_polls=final_polls,
+                raw_error=raw_error, failed=values[7],
+                word=events[3][2] if rdata else None,
+                idle=idle, response_state=response_state)
+
+
+def decode_pmif_survey(records):
+    """Validate one boot-long six-target survey and its sticky terminal ledger."""
+    observed = [(code, pad, a, b) for code, pad, a, b in records
+                if code in PMIF_SURVEY_CODES]
+    if not observed:
+        return []
+    lines = ['# PMIF survey UNVALIDATED (ownership/permission/PMIC data unknown)']
+
+    def reject(message):
+        return lines + ['PMIF survey incomplete/unverified: ' + message +
+                        '; all observations remain UNVALIDATED']
+
+    if any(pad for _c, pad, _a, _b in observed):
+        return reject('nonzero survey record padding')
+    rows = [(c, a, b) for c, _p, a, b in observed]
+    if rows[0][0] != 480 or sum(c == 480 for c, a, b in rows) != 1:
+        return reject('missing, repeated or out-of-order entry')
+    _, abi, mode = rows[0]
+    if abi != 1 or not 0 < mode <= 0xffffffff:
+        return reject('unsupported ABI or disabled/oversized mode')
+    gates = [r for r in rows if r[0] == 481]
+    if gates:
+        if len(gates) != 1 or gates[0][1] not in range(1, 8) or gates[0][2]:
+            return reject('invalid or repeated gate')
+        reason = gates[0][1]
+        if reason in (1, 2, 3, 4, 7):
+            if (rows != [(480, 1, mode), (481, reason, 0), (491, 0, 0)] or
+                    (reason == 1) != (mode != 1)):
+                return reject('inconsistent early gate/mode/cleanup')
+        elif reason == 5:
+            if (mode != 1 or len(rows) != 4 or rows[1][0] != 482 or
+                    rows[1][1] not in (0, 1, 2) or rows[1][2] or
+                    rows[2:] != [(481, 5, 0), (491, rows[1][1], 0)]):
+                return reject('inconsistent mapping failure')
+        else:
+            configs = rows[2:12]
+            if (mode != 1 or rows[:2] != [(480, 1, 1), (482, 3, 0)] or
+                    len(rows) != 14 or rows[12:] != [(481, 6, 0), (491, 3, 0)] or
+                    [r[:2] for r in configs] != [(483, pa) for pa, v in PMIF_PROBE_BASELINE] or
+                    any(not 0 <= r[2] <= 0xffffffff for r in configs) or
+                    [r[2] for r in configs] == [v for pa, v in PMIF_PROBE_BASELINE]):
+                return reject('inconsistent configuration gate')
+        return lines + [f'PMIF survey gated before any target: reason={reason}; UNVALIDATED']
+
+    if mode != 1 or rows[:2] != [(480, 1, 1), (482, 3, 0)]:
+        return reject('core path requires mode1 and both mappings')
+    if rows[2:12] != [(483, pa, v) for pa, v in PMIF_PROBE_BASELINE]:
+        return reject('ten ordered config words differ from frozen2607 baseline')
+    if len(rows) < 17 or rows[-1] != (491, 3, 0) or rows[-5][0] != 490:
+        return reject('missing terminal session/metadata/cleanup')
+    if [r[:2] for r in rows[-4:-1]] != [(492, i) for i in range(3)]:
+        return reject('metadata must contain ordered subtypes0..2')
+    packed, attempted = rows[-5][1:]
+    meta, raw_error, failed = [r[2] for r in rows[-4:-1]]
+    if not 0 <= packed <= 0xffffffffffffffff or not 0 <= attempted <= 6:
+        return reject('session scalar width/count invalid')
+    if not 0 <= meta <= 0xffffffffffffffff or not 0 <= raw_error <= 0xffffffff:
+        return reject('metadata scalar width invalid')
+    completed, result = packed >> 32, _s32(packed & 0xffffffff)
+    failed_index, stage = _s32(meta >> 32), meta & 0xffffffff
+    raw_error = _s32(raw_error)
+    if completed > attempted or result not in (1, -1, -3, -4, -5, -6, -7):
+        return reject('unknown session result or inconsistent prefix counts')
+    if stage > 9 or (result == -3) != bool(raw_error):
+        return reject('unknown stage or whole callback error/result disagree')
+    if failed not in (0, 0x1c0158a8, 0x1c015880, 0x1c015894, 0x1c0158a4):
+        return reject('whole failed address outside transaction allowlist')
+
+    body = rows[12:-5]
+    groups = []
+    for row in body:
+        if row[0] == 484:
+            groups.append([])
+        if not groups:
+            return reject('body has records before its first TARGET')
+        groups[-1].append(row)
+    if len(groups) != attempted:
+        return reject('attempted prefix count differs from emitted targets')
+    try:
+        items = [_pmif_survey_item(i, group) for i, group in enumerate(groups)]
+    except (ValueError, IndexError) as error:
+        return reject(str(error))
+    if any(item['result'] != 1 for item in items[:completed]):
+        return reject('completed prefix contains a failed item')
+    if any(item['result'] == 1 for item in items[completed:]) or attempted - completed > 1:
+        return reject('body must be success prefix then at most one failed item')
+
+    if result == 1:
+        if (completed, attempted, failed_index, stage, raw_error, failed) != (6, 6, -1, 9, 0, 0):
+            return reject('OBSERVED session needs six complete items and DONE metadata')
+    elif stage == 0:
+        if (items or completed or attempted or failed_index != -1 or failed or
+                result not in (-1, -3, -4)):
+            return reject('setup failure contradicts empty session ledger')
+    elif stage == 1 and completed == attempted:
+        if (attempted >= 6 or failed_index != attempted or failed or
+                result not in (-3, -4, -5)):
+            return reject('pre-BEGIN failure contradicts observed prefix/next index')
+    elif stage == 8:
+        if (not items or completed != attempted or failed_index != attempted - 1 or
+                failed or result not in (-3, -4, -5)):
+            return reject('END failure needs an observed final item and matching index')
+    elif 1 <= stage <= 7:
+        if (not items or attempted != completed + 1 or failed_index != completed or
+                items[-1]['result'] != result or items[-1]['raw_error'] != raw_error or
+                items[-1]['failed'] != failed):
+            return reject('failed item/whole metadata/result disagree')
+        item = items[-1]
+        initial, response, final, data, acc, clear = item['slots']
+        expected_pa = (0, 0, 0x1c0158a8, 0x1c015880, 0x1c0158a8,
+                       0x1c015894, 0x1c0158a4, 0x1c0158a8)[stage]
+        if failed != expected_pa:
+            return reject('failed stage/address disagree')
+        phase_ok = {
+            1: not any(item['slots']) and not item['wait'] and not item['final_polls'],
+            2: not any(item['slots'][1:]) and not item['wait'] and not item['final_polls'] and
+               (initial != 15 or result == -6),
+            3: initial == 15 and item['idle'](item['status'][0]) and acc != 15 and not any((response, final, data, clear,
+                                                       item['wait'], item['final_polls'])),
+            4: acc == 15 and not any((final, data, clear, item['final_polls'])) and
+               bool(item['wait']) and not (response == 15 and item['response_state'](item['status'][1])),
+            5: response == 15 and item['response_state'](item['status'][1]) and
+               data != 15 and not any((final, clear, item['final_polls'])),
+            6: data == 15 and clear != 15 and not any((final, item['final_polls'])),
+            7: clear == 15 and bool(item['final_polls']) and
+               not (final == 15 and item['idle'](item['status'][2])),
+        }[stage]
+        if not phase_ok or (result == -6 and stage != 2) or (result == -7 and stage not in (4, 7)):
+            return reject('failed stage contradicts item progress/status')
+    else:
+        return reject('negative session has inconsistent terminal stage')
+
+    for item in items:
+        index = item['index']
+        lines.append(f'PMIF survey item[{index}] SID4:0x{PMIF_SURVEY_TARGETS[index]:04x}: '
+                     f'result={item["result"]}, flags=0x{item["flags"]:x}, '
+                     f'wait_polls={item["wait"]}, final_polls={item["final_polls"]}; UNVALIDATED')
+        for name, word, slot in zip(('initial', 'response', 'final'), item['status'], item['slots']):
+            lines.append(f'PMIF survey item[{index}] raw {name} STA=0x{word:08x}, '
+                         f'flags=0x{slot:x}; UNVALIDATED')
+        if item['word'] is not None:
+            lines.append(f'PMIF survey item[{index}] raw RDATA callback word=0x{item["word"]:08x}, '
+                         f'low_byte=0x{item["word"] & 255:02x}, '
+                         f'timely={int(item["slots"][3] == 15)}; UNVALIDATED')
+    lines.append(f'PMIF survey session: result={result}, completed={completed}/6, '
+                 f'attempted={attempted}, failed_index={failed_index}, stage={stage}, '
+                 f'callback_error={raw_error}, failed_PA=0x{failed:x}; UNVALIDATED')
+    lines.append('PMIF survey raw sequence ' + ('OBSERVED' if result == 1 else 'stopped; boot attempt consumed') +
+                 '; UNVALIDATED; not valid PMIC data, voltage, frequency or radio readiness')
+    return lines
+
+
 def pull(attempts: int = 45, pause: float = 2.0) -> bytes:
     adb = subprocess.run(['which', 'adb'], capture_output=True, text=True).stdout.strip()
     adb = adb or f'{__import__("os").path.expanduser("~")}/Library/Android/sdk/platform-tools/adb'
@@ -796,7 +1062,7 @@ def decode(data: bytes) -> str:
         raise ValueError(f'no SWEETMRK record ({magic!r}): no persisted boot marks')
     if version != 1:
         raise ValueError(f'unsupported version {version}')
-    if count > 160:
+    if count > (4096 - 16) // 24:
         raise ValueError(f'bad count {count}')
     records = [struct.unpack_from('<IIQQ', data, 16 + i * 24) for i in range(count)]
     build = next((a for code, _pad, a, b in records if code == 99), None)
@@ -855,6 +1121,7 @@ def decode(data: bytes) -> str:
     lines.extend(decode_wireless_rc(records))
     lines.extend(decode_wireless_pmif(records))
     lines.extend(decode_pmif_probe(records))
+    lines.extend(decode_pmif_survey(records))
     return '\n'.join(lines)
 
 
