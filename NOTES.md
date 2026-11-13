@@ -237,6 +237,20 @@ Offline2603 implements the evidence fix; new patch0219:
   build2603-final.log, build2603-image.log, tests2603-final.log, preflight2603.log,
   trial2603-manifest.json. Device dumps/firmware/IDs stay ignored.
 
+Read-only Recovery regulator inventory at2026-11-13T08:32:42Z found
+mt6363_vrfio18=1.8V, mt6363_vcn13=1.3V, mt6373_vant18=1.8V,
+mt6373_vcn33_1/2/3=3.3V all `disabled`, `num_users=0`; also mt6373_vrfio18_aif
+is disabled. This is Recovery Linux sysfs state only, not proof of XNU rail
+ownership/readiness. Live FDT maps `/consys@18000000` to MT6983 scpsys power
+controller; it declares no direct conninfra clocks or supplies. Historical
+Android log recorded 26MHz co-clock and successful `pm_runtime_get_sync`, and
+production conninfra.ko/Kbuild selects the runtime-PM/genpd backend. Generated
+SPM code is fallback only; its timeout/error/rollback behavior is unsafe to
+copy. Full offline audit (59 fixed-reference files plus production module
+build/relocation evidence) is ignored at
+`research/matisse/20261113-wireless/conninfra-power-audit.md` and related
+`conninfra-power-audit.json`.
+
 NEXT offline: audit actual production Conninfra power path, PMIC/clock-buffer,
 SPM/genpd control, protection sequencing and bounded error exits against pinned
 MT6983 sources. AP gates are currently blocked; do not access0x180.. or simply

@@ -305,6 +305,24 @@ TX `0xfbfc1080`，状态为 host gates blocked、阻塞位 `0x2f`。控制台
 和 `independent-image-runner-review2603.json`。本次确认已消耗，后续
 上电或固件试验需要新的具体授权。
 
+## 离线 Conninfra 上电审计
+
+2603 的 `blockers=0x2f` 只表示 AP 侧门控仍关闭。只读 Recovery
+sysfs 清点（2026-11-13T08:32:42Z）显示 `mt6363_vrfio18`、`mt6363_vcn13`
+及 MT6373 的 VCN/VANT rails 均 disabled、users=0；这是 Recovery 状态，
+不能当作 XNU rail ownership 或供电能力证明。现场 FDT 将 conninfra 绑定
+到 MT6983 scpsys power-domain，未给 conninfra 直接 clocks/supplies。
+历史 Android 日志与生产 `conninfra.ko` 均指向 runtime PM/genpd backend，
+生成的 SPM 序列只是 fallback，且原厂超时、错误覆盖和 rollback 不能直接
+复制。完整审计在 ignored `conninfra-power-audit.md`，没有新增 MMIO 或
+设备写入。
+
+下一步实现无 MMIO、无启动 hook 的注入式事务模型：显式检查 PMIC rail
+votes、26 MHz reference、pinmux、shared ownership、genpd/backend 和
+secure permissions；每个阶段保存确认状态与首个错误，ACK/保护超时立即
+停止，失败回滚必须先确认保护再撤销电源，无法确认时保持资源并标记
+recovery-required。完成测试和代码复核后，再单独申请硬件动作。
+
 ## 下一步与验收点
 
 1. 2603 已取得 AP 三寄存器值并确认 host gates blocked (`blockers=0x2f`)；
