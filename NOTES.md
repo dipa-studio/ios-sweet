@@ -1,4 +1,14 @@
 # iOS 16 on sweet (Redmi Note 10 Pro, SM7150) - working notes
+## SHARED DEVICE STATE 2026-11-13: 2601 COMPLETE; RECOVERY RESTORED
+
+Exact approved2601 trial completed; runner exit0, fastboot returned139.18s.
+Complete64MiB boot_a backup restored, journal complete-restored-Recovery,
+restore_pending=false. Independent Recovery read at2026-11-13T07:40:00Z
+matched full SHA256 c4b70dafb0b8a69ce59f6a246c7bab5412827c80306dde6113cc483b9ec707d8.
+Device is in Recovery. Mesa2522 retained. This exact2601 approval is consumed;
+no later image, radio power/firmware or other partition write is authorized.
+Evidence: research/matisse/20261113-wireless/wireless2601-trial/conn-ap/.
+
 ## SHARED DEVICE STATE 2026-11-13: 2522 COMPLETE; RECOVERY RESTORED
 
 Human approved the exact2522 Mesa install+trial/full boot_a restoration.
@@ -13,7 +23,7 @@ Device is in Recovery. Mesa2522 b70d...801a is retained; old25f1 cannot assume
 its original2521 Mesa baseline. This approval is consumed; no later25f1/2601
 or rebuilt Mesa write is authorized. GPU analysis/results below.
 
-## WIRELESS PORT 2026-11-13: EXACT 2601 TRIAL APPROVED; PREFLIGHT PASSED
+## WIRELESS PORT 2026-11-13: 2601 COMPLETE/RESTORED; AP VALUES UNOBSERVED
 
 User requested WLAN and Bluetooth porting. Actual target is matisse/MT6983.
 Implemented shared AP-only CONNSYS gate capture (3 reads, no CONN mapping or
@@ -112,21 +122,34 @@ Frozen2601 candidate under `research/matisse/20261113-wireless/`:
   Independent image/runner review passed: all10 loadable Mach-O segments,
   embedded ADT/cmdline/ramdisk/signature and predicted partition hash verified.
 
-Current human answered “可以” to exact2601 image6cbd8fe3 temporary boot_a
-write, existing diagnostic-tail writes, manual fastboot return and complete
-64MiB backup restoration/hash verification. Fresh read-only approved preflight
-exit0; full boot_a still matches c4b70daf...ec707d8. This authorizes ONLY2601
-and its restoration, no2602/rebuilt image or radio power/firmware writes.
-NEXT: run exact frozen runner under shared device lock; after~30s user returns
-with Power+VolumeDown, runner restores complete64MiB and verifies in Recovery.
-Trial execution and results not yet recorded at this milestone. Shared handoff
-reports Mesa2522 retained;2601 has GPU disabled and measures early AP gates,
-not current UI/GPU performance.
-Capture fresh SWEET CONN/2601 identity, then implement conninfra power/clock/EMI,
-WFSYS WFDMA firmware command path and BTIF/BGF. HOST_GATES_OPEN does NOT establish
-CONN off-domain clocks; vendor fresh clock detector+IP checks remain required.
-iOS Apple80211 and Bluetooth controller ABI, scan/connect/pair remain unfinished.
+Human approved exact2601 image6cbd8fe3, temporary boot_a and existing
+userdata diagnostic-tail writes, manual fastboot return, complete64MiB restore.
+Trial runner exited0; fastboot returned139.18s. Full written boot_a readback
+matched5c789591...bce428; complete backup restored/hash-verified in Recovery.
+Root independently re-read all67108864B and matched c4b70daf...ec707d8;
+independent-restoration.json at2026-11-13T07:40:00Z, restore_pending=false.
+Approval consumed: no next2602/rebuilt trial or radio power/firmware authorized.
 
+Fresh after-marks contain39 records, mark99 build0x2601 (before:160/build2447).
+Reached root mount51, IOSecureBSDRoot53, VFS_ROOT54, init60/62/65. Candidate0
+returned ENOENT2 at63; final65 precedes second candidate /sbin/launchd exec
+attempt. No later63/success/panic marker captured. Human saw text/error but
+cannot recall wording; this does not establish a specific exec failure cause.
+Console before/after is byte-identical old2522: SWEETLOG total689941/seq137.
+Only940bytes changed, all in final marks4KiB of4198400B diagnostic tail.
+Therefore2601 boot identity is proven but NO fresh SWEET CONN/AP register value
+was captured; platform hook execution and logger nonflush cause remain unknown.
+Early console is RAM-buffered, so late logger startup alone is not an explanation.
+No observed radio power/firmware or MMIO write, scan/join/pair still unimplemented.
+Local evidence independently reviewed; journal and raw artifacts stay ignored.
+
+NEXT offline: move AP-only diagnostic to after UFS mark channel readiness and
+persist entry/outcome/rawPWR/RX/TX/valid/blockers directly with sweet_mark;
+verify exact three reads, no radio writes, bounded markers and complete unmap.
+Build/review next exact candidate before requesting a separate hardware trial.
+HOST_GATES_OPEN does NOT establish CONN off-domain clocks; vendor fresh clock
+detector+IP checks remain required. Conninfra power/clock/EMI, WFSYS WFDMA,
+BTIF/BGF hardware startup and iOS network/Bluetooth ABI remain unfinished.
 
 ## >>> UI FREEZE 2026-11-13: 25F1 DIAGNOSTIC READY; AWAIT EXACT TRIAL APPROVAL <<<
 
