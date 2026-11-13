@@ -1,4 +1,21 @@
 # iOS 16 on sweet (Redmi Note 10 Pro, SM7150) - working notes
+## SHARED DEVICE STATE: 2606 TRIAL RESTORED; WRONG KERNEL PACKAGED
+
+Exact approved image66394dfa trial completed; runnerexit0, manualfastboot116.21s.
+Complete64MiB boot_a restored, restore_pending=false. IndependentRecovery
+adbexec-out2026-11-13T10:56:51.024510+00:00 read67108864B, hostSHA matched
+c4b70dafb0b8a69ce59f6a246c7bab5412827c80306dde6113cc483b9ec707d8.
+DeviceRecovery/Mesa2523retained. Root found packaging error: build2606-image.py
+selected old kernel-pmif-core83483975/16824800B (build2605, noPMIFsnapshot),
+not actualCLT2606 outputa6419902/16824848B. Thus noPMIFhardwaretest occurred.
+Savedaftermarks54/build2605, wireless15records450..461 byteidenticalbefore;
+zero464..469. Only1tailbytechanged(code86displaycallscounter);consoleold2523.
+Do not infer freshPMIF/AP/RC values or hardwarefailure. User informed plainly.
+Image66394dfa andraw evidence frozen; exactapproval consumed, no nextwrite.
+Nextoffline: bindcorrectbuildkernel+allpayloadsegments andfreshbuild2607,
+independentreview before requesting any correctedimage trial confirmation.
+Evidenceignored wireless2606-trial/conn-ap/, trial2606-manifest.json.
+
 ## SHARED DEVICE STATE: WIRELESS2605 COMPLETE/RESTORED; RC SELECTOR CAPTURED
 
 Current authorized2605 trial completed; runner exit0, manualfastboot97.8s.
@@ -425,7 +442,7 @@ PMIF transport milestone (offline; no device operation):
   no command/target access, to capture current register baseline. Full ready,
   ownership and error-attribution predicates still require board backend work.
 
-2606 passive PMIF AP snapshot candidate prepared offline (not flashed):
+2606 passive PMIF AP snapshot candidate (historical preparation; PACKAGING ERROR):
 - patch0223 / wrapper SHA d635d2d65781a8cb1d6f6fb4ecc74f8a838254a917a3c91a18954ebe4dcb830a
   adds opt-in `sweetpmifdiag=1` after AP and RC cleanup. Two aligned16KiB pages,
   ten fixed 32-bit reads, no command/ACC/RDATA/CLR/IRQ/monitor/MPU_CTRL/SPMI init;
@@ -435,11 +452,14 @@ PMIF transport milestone (offline; no device operation):
   Decoder old+new tests 41/41; fixed AP wireless padding and rejected unfinished
   preceding RC before accepting PMIF output. No device operation.
 - Offline native CLT 2606 build exit0, kernel-pmif-core.development.sweet
-  16,824,848B SHA256 83483975f14071ccf0d62e8f796dc4467a063dcc84a316546db77b906b3705f7.
+  ACTUAL selected oldcore16,824,800B SHA256
+  83483975f14071ccf0d62e8f796dc4467a063dcc84a316546db77b906b3705f7;
+  actualCLT2606 output16,824,848B SHAa6419902... was NOT packaged.
   Repacked image `matisse-wireless2606.img` 7,106,560B SHA256
   66394dfa3b6ba04620908679d5800533ebf52ee20edc5406f8622c209efe85b1;
   payload 16,826,704B SHA325c1aa28944a29e0c189499014210485137433dee813962707541ee813304ca.
-  Cmdline sweettrial2606/sweetconnrc1/sweetpmifdiag1, rootro; build ID2606.
+  Cmdline sweettrial2606/sweetconnrc1/sweetpmifdiag1, rootro; ACTUAL kernel buildID2605,
+  no PMIFsnapshot. Prior claim buildID2606 was wrong: that source never entered image.
   Baseline2603 repacked byte-exact; no CI run (fork Actions disabled/prior422),
   no boot_a write, no PMIF command and no radio/firmware write. A future trial
   needs a new exact-image approval and complete64MiB restore plan.
