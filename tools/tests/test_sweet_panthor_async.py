@@ -17,6 +17,7 @@ HARNESS = r'''
 #include <stdlib.h>
 #include <string.h>
 #include <stdint.h>
+#include <stdatomic.h>
 #include <errno.h>
 #include <stdio.h>
 #include <time.h>
@@ -28,6 +29,8 @@ static unsigned submissions,waits,failed_wait,busy_once,max_pending;
 static unsigned sequence[8],last_wait_sequence,last_wait_group;
 static unsigned allocation_blocked,blocked_allocations;
 static unsigned timeout_waits,wait_budget[16];
+static atomic_uint pings;
+static unsigned ping_failures;
 static int64_t mock_ns=1000000000;
 static int test_clock_gettime(clockid_t clock,struct timespec *now) {
  assert(clock==CLOCK_MONOTONIC);
@@ -53,7 +56,7 @@ static void *test_calloc(size_t n,size_t size) {
 }
 kern_return_t IOConnectCallStructMethod(unsigned c,unsigned s,const void *in,size_t n,void *out,size_t *size){
  (void)c;assert(in&&out&&n==*size);
- if(s==SWEET_GPU_PING)return 0;
+ if(s==SWEET_GPU_PING){pings++;if(ping_failures){ping_failures--;return 7;}return 0;}
  if(s==SWEET_GPU_SUBMIT_ASYNC) {
   struct sweet_gpu_submit *r=out;assert(r->group<8);
   if(busy_once){busy_once--;return kIOReturnBusy;}
@@ -93,6 +96,9 @@ static void submit(unsigned group,uint32_t h,uint64_t point,int timeline) {
  submit_ops(group,&op,1);
 }
 static int wait_for(uint32_t h,uint64_t point) {return drmSyncobjTimelineWait(0,&h,&point,1,INT64_MAX,0,NULL);}
+static void *ping_thread(void *arg) {
+ (void)arg;for(unsigned i=0;i<1000;i++)ping(i);return NULL;
+}
 static void clean(void) {
  failed_wait=timeout_waits=0;assert(!pend_drain_all());
  for(unsigned i=1;i<OBJECTS;i++)if(syncs[i].used)assert(!drmSyncobjDestroy(0,i));
@@ -102,7 +108,36 @@ static void clean(void) {
 int main(int argc,char **argv) {
  assert(argc==2);async_submit=1;connection=1;const char *mode=argv[1];
  uint32_t src=object(DRM_SYNCOBJ_CREATE_SIGNALED),dst=object(0);
- if(!strcmp(mode,"defer-chain")) {
+ if(!strcmp(mode,"ping-once")) {
+  connection=0;ping(1);assert(!pings);connection=1;
+  for(unsigned i=1;i<=32;i++) {
+   submit(1,src,i,1);assert(!drmSyncobjTransfer(0,dst,i,src,i,0));
+   assert(!wait_for(dst,i));
+  }
+  void *cpu=redwood_drm_map(0,42,4096);assert(cpu!=MAP_FAILED);
+  redwood_drm_unmap(0,42,cpu);
+  assert(pings==1&&submissions==32&&waits==32&&!pend_count);
+ } else if(!strcmp(mode,"ping-retry")) {
+  ping_failures=1;submit(1,src,1,1);
+  assert(pings==1&&submissions==1&&!waits&&!signalled(src,1));
+  assert(!drmSyncobjTransfer(0,dst,1,src,1,0)&&pings==2&&!waits);
+  assert(!wait_for(dst,1)&&pings==2&&waits==1&&signalled(dst,1));
+ } else if(!strcmp(mode,"ping-trace")) {
+  trace_file=tmpfile();assert(trace_file);trace_on=1;
+  submit(1,src,1,1);assert(pings==1);
+  assert(!drmSyncobjTransfer(0,dst,1,src,1,0)&&pings==2&&!waits);
+  assert(!wait_for(dst,1)&&pings==3&&waits==1);
+  void *cpu=redwood_drm_map(0,42,4096);assert(cpu!=MAP_FAILED&&pings==4);
+  redwood_drm_unmap(0,42,cpu);trace_on=0;
+  assert(!wait_for(dst,1)&&pings==4&&waits==1);
+  fclose(trace_file);trace_file=NULL;
+ } else if(!strcmp(mode,"ping-concurrent")) {
+  pthread_t threads[8];
+  for(unsigned i=0;i<8;i++)assert(!pthread_create(&threads[i],NULL,ping_thread,NULL));
+  for(unsigned i=0;i<8;i++)assert(!pthread_join(threads[i],NULL));
+  unsigned observed=pings;assert(observed>=1&&observed<=8);
+  for(unsigned i=0;i<100;i++)ping(i);assert(pings==observed);
+ } else if(!strcmp(mode,"defer-chain")) {
   uint32_t chain=object(0);submit(1,src,1,1);
   assert(!waits&&pend_count==1&&!signalled(src,1));
   assert(!drmSyncobjTransfer(0,dst,3,src,1,0)&&!waits&&!signalled(dst,3));
@@ -256,6 +291,10 @@ class AsyncTransportTests(unittest.TestCase):
         self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
 
     def test_transfer_and_chain_are_deferred(self): self.check_case("defer-chain")
+    def test_normal_work_keeps_one_successful_cpu_boost_ping(self): self.check_case("ping-once")
+    def test_failed_initial_ping_is_retried_without_affecting_gpu_work(self): self.check_case("ping-retry")
+    def test_explicit_trace_keeps_ping_diagnostics(self): self.check_case("ping-trace")
+    def test_concurrent_first_pings_stop_after_success(self): self.check_case("ping-concurrent")
     def test_source_reset_destroy_reuse_does_not_retarget_ticket(self): self.check_case("source-reset-reuse")
     def test_older_timeline_wait_selects_earliest_point(self): self.check_case("timeline-earliest")
     def test_cross_group_replacement_waits_for_previous_dependency(self): self.check_case("cross-group")

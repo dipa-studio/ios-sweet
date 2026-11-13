@@ -10,6 +10,7 @@
 #include <fcntl.h>
 #include <stdio.h>
 #include <stdarg.h>
+#include <stdatomic.h>
 #include <stdlib.h>
 #include <string.h>
 #include <unistd.h>
@@ -55,6 +56,7 @@ static int error(int e){errno=e;return -1;}
  * snapshot can read back. */
 static void ping(unsigned long long tag);
 static int trace_on;
+static atomic_bool ping_complete;
 static FILE *trace_file;
 static void tr_open(void)
 {
@@ -64,9 +66,15 @@ static void tr_open(void)
 }
 static void ping(unsigned long long tag)
 {
-    if(!connection)return;
+    /* The first successful ping requests the kernel's one-time CPU boost.
+     * Later tags only diagnose bring-up; avoid an IOKit call on each submit,
+     * transfer and wait unless tracing was requested. These entry points can
+     * ping before taking lock, so the success flag must be atomic. Concurrent
+     * first callers may both ping; the kernel already serializes its boost. */
+    if(!connection||(!trace_on&&atomic_load_explicit(&ping_complete,memory_order_relaxed)))return;
     struct sweet_gpu_ping p={tag,0};size_t n=sizeof(p);
-    IOConnectCallStructMethod(connection,SWEET_GPU_PING,&p,sizeof(p),&p,&n);
+    if(!IOConnectCallStructMethod(connection,SWEET_GPU_PING,&p,sizeof(p),&p,&n))
+        atomic_store_explicit(&ping_complete,1,memory_order_relaxed);
 }
 static void tr(const char *fmt,...)
 {
