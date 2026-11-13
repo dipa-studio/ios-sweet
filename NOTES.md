@@ -13,7 +13,7 @@ Device is in Recovery. Mesa2522 b70d...801a is retained; old25f1 cannot assume
 its original2521 Mesa baseline. This approval is consumed; no later25f1/2601
 or rebuilt Mesa write is authorized. GPU analysis/results below.
 
-## WIRELESS PORT 2026-11-13: OFFLINE 2602 PASSES; AWAIT EXACT 2601 TRIAL APPROVAL
+## WIRELESS PORT 2026-11-13: EXACT 2601 TRIAL APPROVED; PREFLIGHT PASSED
 
 User requested WLAN and Bluetooth porting. Actual target is matisse/MT6983.
 Implemented shared AP-only CONNSYS gate capture (3 reads, no CONN mapping or
@@ -112,14 +112,16 @@ Frozen2601 candidate under `research/matisse/20261113-wireless/`:
   Independent image/runner review passed: all10 loadable Mach-O segments,
   embedded ADT/cmdline/ramdisk/signature and predicted partition hash verified.
 
-NEXT: obtain specific human2601 approval covering temporary boot_a write,
-existing diagnostic tail writes and full backup restoration. User must return
-to fastboot with Power+VolumeDown after~30s; runner restores, reboots Recovery,
-and clears restore_pending ONLY after full64MiB hash matches. Human2601 approval
-request remains pending. No2601 execution or device partition write/reboot/
-mount/module load is authorized/performed by this wireless work. Shared handoff
+Current human answered “可以” to exact2601 image6cbd8fe3 temporary boot_a
+write, existing diagnostic-tail writes, manual fastboot return and complete
+64MiB backup restoration/hash verification. Fresh read-only approved preflight
+exit0; full boot_a still matches c4b70daf...ec707d8. This authorizes ONLY2601
+and its restoration, no2602/rebuilt image or radio power/firmware writes.
+NEXT: run exact frozen runner under shared device lock; after~30s user returns
+with Power+VolumeDown, runner restores complete64MiB and verifies in Recovery.
+Trial execution and results not yet recorded at this milestone. Shared handoff
 reports Mesa2522 retained;2601 has GPU disabled and measures early AP gates,
-not current UI/GPU performance. Repeat preflight after any intervening trial.
+not current UI/GPU performance.
 Capture fresh SWEET CONN/2601 identity, then implement conninfra power/clock/EMI,
 WFSYS WFDMA firmware command path and BTIF/BGF. HOST_GATES_OPEN does NOT establish
 CONN off-domain clocks; vendor fresh clock detector+IP checks remain required.
