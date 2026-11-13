@@ -590,7 +590,7 @@ Historical2607 final review handoff (supersededbyactualtrialresults below):
   butsameSWINF2exclusionmustbeproven. NoPMIFtargetreadperformedin2607.
 - Resultdocscommit1b194c6; mainresults/independentreview/restorationremainignored.
 
-2608 host implementation milestone (no device write):
+2608 host implementation milestone (commit5edbbed; no device write):
 - New mt6983_pmif_probe.{c,h}, sweet_pmif_probe.c and patch0224 implement an
   opt-in UNVALIDATED one-shot SID9:07f4 read observation. Strict0222 core and
   attest/validate proofs unchanged; no raw byte may control rails or readiness.
