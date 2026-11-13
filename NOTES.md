@@ -1,4 +1,14 @@
 # iOS 16 on sweet (Redmi Note 10 Pro, SM7150) - working notes
+## SHARED DEVICE STATE: 2608 APPROVED; TRIAL STARTING / RESTORE MANDATORY
+
+Currenthumanapproved exact2608 image952928b3...74b53bd, temporaryboot_a and
+existinguserdata diagnostic-tail writes, oneUNVALIDATED SID9:07f4read and normal
+VLD_CLR, manualfastbootreturn, complete64MiBboot_a restoration/hash. Freshhost
+payloadguard+readonlypreflight PASS; image/runner frozen SHA unchanged.
+Onlyrootchat runsdevice. Sharedrunnerlock guards trial; no concurrentdevicework.
+Trialjournal research/matisse/20261113-wireless/wireless2608-trial/conn-ap/journal.json
+is authoritative for pendingrestore. DoNOTassume2607restoredstate afterthispoint.
+
 ## SHARED DEVICE STATE: WIRELESS2607 COMPLETE/RESTORED; TEN PMIF AP WORDS CAPTURED
 
 Exactapproved2607 imagefbed473b trialcompleted runnerexit0, manualfastboot96.67s.
