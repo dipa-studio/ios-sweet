@@ -1,13 +1,19 @@
 # iOS 16 on sweet (Redmi Note 10 Pro, SM7150) - working notes
-## SHARED DEVICE STATE: 2608 APPROVED; TRIAL STARTING / RESTORE MANDATORY
+## SHARED DEVICE STATE: WIRELESS2608 COMPLETE/RESTORED; FIRST RAW PMIF READ OBSERVED
 
-Currenthumanapproved exact2608 image952928b3...74b53bd, temporaryboot_a and
-existinguserdata diagnostic-tail writes, oneUNVALIDATED SID9:07f4read and normal
-VLD_CLR, manualfastbootreturn, complete64MiBboot_a restoration/hash. Freshhost
-payloadguard+readonlypreflight PASS; image/runner frozen SHA unchanged.
-Onlyrootchat runsdevice. Sharedrunnerlock guards trial; no concurrentdevicework.
-Trialjournal research/matisse/20261113-wireless/wireless2608-trial/conn-ap/journal.json
-is authoritative for pendingrestore. DoNOTassume2607restoredstate afterthispoint.
+Exactapproved2608 image952928b3 trialcompleted runnerexit0/manualfastboot90.5s.
+Complete64MiBboot_a restored; journalcomplete-restored-Recovery/pendingfalse.
+IndependentRecoveryrootadbexec-out2026-11-13T12:01:20.172848+00:00 read67108864B,
+hostSHA c4b70dafb0b8a69ce59f6a246c7bab5412827c80306dde6113cc483b9ec707d8.
+Fresh105marks/unique0x2608; probe27complete/resultOBSERVED1/flags7ffffff.
+OneSID9:07f4 readACC c90007f4, rawRDATA00000006(bit0=0), normalVLD_CLR1;
+initialSTA8441/response2844d/final8441,polls1+1,err18zero,sbusy17response1.
+AlwaysUNVALIDATED: notPMICvalidity/permission/26or52MHz/radio-readyproof.
+APstillblocked2f,RC104014e5; norail/clock/MPU/IRQclear/firmware/targetwrite.
+All7mappingsreleased. Tail329changedbytes,alllast4KiB;consoleidenticalstale2523.
+DeviceRecovery/Mesa2523retained. Exact2608approvalexecuted; nofurtherimage/
+radio/PMIC/firmwarewriteauthorizedbythistrial. Evidenceignoredtrial2608-results.json
+andwireless2608-trial/conn-ap/. Independentsaved-resultsreviewpending.
 
 ## SHARED DEVICE STATE: WIRELESS2607 COMPLETE/RESTORED; TEN PMIF AP WORDS CAPTURED
 
@@ -24,13 +30,13 @@ consoleidenticalstale2523. DeviceRecovery/Mesa2523retained. Exactapprovalexecute
 no laterimage/PMIC/radio/firmwarewrite authorizedbythiscompletedtrial.
 Evidenceignoredtrial2607-results.json,wireless2607-trial/conn-ap/.
 
-## WIRELESS ACTIVE HANDOFF 2026-11-13: 2608 RAW READ PREPARED; NOT FLASHED
+## WIRELESS HISTORICAL PREPARATION 2026-11-13: 2608 RAW READ CANDIDATE
 
-Current phone remains last independently restored2607/Recovery; no new device
-write. Read-only2608 preflight passed and full64MiBboot_a still matches backup
+Historicalcandidatepreparation (actual2608completed/restoredabove).
+Read-only2608 preflight passed and full64MiBboot_a still matches backup
 c4b70daf...ec707d8. NativeCLT2608 kernel/image and independent source/linked/
-fullimage/runner reviews PASS. No2608 trial authorization or journal. Next is
-exactimage952928b3 approval, then one rawread trial/full64MiB restoration.
+fullimage/runner reviews PASS. Atpreparation no2608authorization/journal;
+subsequentexactapprovalwasexecuted andfullyrestored, see top/resultsbelow.
 Implementation below distinguishes a bounded UNVALIDATED raw experiment from
 strict validated PMIC access; no permission/error/clock proof is fabricated.
 
@@ -649,6 +655,32 @@ Historical2607 final review handoff (supersededbyactualtrialresults below):
   continuoushandoff. AP DT/debug channel assignment pluslocalexclusion support
   boundedrawexperiment, NOT strictproofbits. Fourtrustedreadcontracts remain.
 
+2608 actual trial milestone (currenthumanexactapprovalexecuted):
+- Userapprovedimage952928b3; freshverify2608-approved andpreflight2608-approved
+  passed. FrozenrunnerSHAe72d249funchanged; beforebootfullpartitionreadback
+  3f876fbb...5292 matched. Runnerexit0,manualfastboot90.5s,full64MiBrestore/hash.
+  IndependentRecoveryexecoutread67108864B UTC2026-11-13T12:01:20.172848+00:00
+  matchedcompletebackupSHAc4b70daf...ec707d8. Pendingfalse/deviceRecovery;
+  Mesa2523retained, no rootinstall/targetwrite or radio/clock/MPU/firmwarewrite.
+- Fresh105marks(before78),uniquemark99build0x2608. OldAP/RC15 andpassivePMIF24
+  complete,rawsame2607. Newprobeindices41..67exact27records; config10exactbase,
+  ACCintent/return c90007f4 at1c015880; RDATAintent/value at1c015894=00000006;
+  CLRintent/return1 at1c0158a4; reports0..7exact/cleanup3. Sevenmappingunmaps.
+- Reportresult1OBSERVED,flags07ffffff, initial8441,response2844d,final8441,
+  waitpoll1/finalpoll1,rawerror0/failedPA0. responseerr18=0,sbusy17=1,done15=1,
+  FSM6/en1; finalidle/err18zero. rawlowbyte06/bit0=0 ALWAYSUNVALIDATED:
+  handshakeobserved only, notvalidPMICdata/targetpermission/26or52MHzproof.
+  Strictcorestilldormant. APblockers2f/RC104014e5 unchanged, radiosunstarted.
+- Tail329changedbytes confinedfinalmarks4KiB(first4194316,last4196816), first4MiB
+  unchanged. Console395741B/SHA b1a220ab...ce291 identicalold2523; freshevidence
+  ismarks. aftermarksSHAd4fc448001e9cdbe553922b73318f445bc78e98c341f789f950b86aeba9b890d;
+  aftertailSHAade14a5ed980e8710e3122b595d67704d823159c0ea2ed1428062beef9dc6f25.
+- Ignoredtrial2608-{manifest,results}.json/journal/raw/independent-restoration;
+  resultsindependentreviewpending. NoCIrun/noadditionaltests(resultonly);
+  prior220tests+nativeCLTbuildpassed. Exact2608authorizationexecuted/restored,
+  no furthercandidate/radio/targetwriteapproved. Nextusefulmeasurement isSID4
+  sixrailfields underboundedrawsurvey, notfrequencyclaimfromDCXOlowbit alone.
+
 NEXT offline: establish actual PMIC selector/mode/enable/settling/ownership and
 clock26/52MHz/provider/security backend contracts (currentRCbit0=1 confirmed2607),
 then implement and test
@@ -656,7 +688,7 @@ board-specific adapters. Runtime-PM/genpd and fallback POS must remain distinct;
 current Recovery provider binding/binary and XNU ownership still unverified.
 AP gates are blocked; do not simply clear TX protection or access0x180...
 Any next hardware candidate needs concrete build/review, fresh build ID and
-separate user approval. Latest2607trial complete/restored; no further image or
+separate user approval. Latest2608trial complete/restored; no further image or
 radio power/firmware write authorized. HOST_GATES_OPEN does NOT establish CONN
 off-domain clocks; vendor fresh clock detector+IP checks remain required.
 Real Conninfra power/clock/EMI, WFSYS WFDMA, BTIF/BGF hardware startup and iOS
