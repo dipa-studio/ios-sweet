@@ -27,8 +27,8 @@ Savedaftermarks54/build2605, wireless15records450..461 byteidenticalbefore;
 zero464..469. Only1tailbytechanged(code86displaycallscounter);consoleold2523.
 Do not infer freshPMIF/AP/RC values or hardwarefailure. User informed plainly.
 Image66394dfa andraw evidence frozen; exactapproval consumed, no nextwrite.
-Corrected2607prepared: actualbuildkernelbound, completepayloadguard+independent
-machinecode/fullshimrepack reviewed; no2607run. Exactnewimageapprovalpending.
+Historicalpreparation: corrected2607 waslaterapproved/executed/restored;
+see current2607state at top and actualtrialresults below.
 Evidenceignored wireless2606-trial/conn-ap/, trial2606-manifest.json.
 
 ## SHARED DEVICE STATE: WIRELESS2605 COMPLETE/RESTORED; RC SELECTOR CAPTURED
@@ -482,7 +482,7 @@ PMIF transport milestone (offline; no device operation):
   not prove PMIF ownership, permission, error attribution, PMIC state or wireless
   readiness; current device remains Recovery with 2605 restore already complete.
 
-Corrected2607 preparation and image-identity guard (offline after2606restored):
+Historical corrected2607 preparation and image-identity guard (beforetrial):
 - Commits25ecea4 core/a395591snapshot; c1fe8b6 records2606packagingmistake.
   Frozen image66394dfa stilloldcore/build2605; nofreshPMIFhardwareevidence.
   Independentimage+saved-evidence review confirmall10segmentsoldkernel,
@@ -518,7 +518,7 @@ Corrected2607 preparation and image-identity guard (offline after2606restored):
 - Frozenold2606evidence andnew2607manifests/logs remainignored. NoCIrun:
   forkActionsdisabled/priorHTTP422. NoPMIFcommand/radio/firmwarewrites.
 
-2607 final review handoff (no trial yet):
+Historical2607 final review handoff (supersededbyactualtrialresults below):
 - Code/guard commit06569ef, correction/result commitc1fe8b6; user informed of
   priorpackagingerror andcomplete2606restoration. IndependenthostreviewPASS:
   full10segments/payload/frozenloader+11objects/ADT/cmdline/ramdisk/signature/
@@ -566,14 +566,28 @@ Corrected2607 preparation and image-identity guard (offline after2606restored):
   NEXT offlinecloseSID4/9permission+singleAPSWINF2owneranderrorcompletion/
   late-replycontractbeforefirsttargetread. Snapshotdoesnotfulfillcoreproofs.
 
+2607 minimum remaining target-read contracts (offline assessment):
+- KnownAP PMIFclients absentinthistrial: keys0/battery0/touch0 andnoearlyrail/
+  auditoptins; synchronouswirelessentrybeforeinputinit. Thisexcludesthose
+  knownXNUclients,nototherEE/firmwareSWINF2interference orfullfuturelifecycle.
+- Needfourconcretecontracts: AP SWINF2 externalshared/exclusivepolicy; MPU
+  region->SID4sixbytes/SID9DCXOaccessmap; PMIF/masterclocksheldduringread;
+  completion/err18/asynchronousnoack/parity/MPU/timeoutattribution+clearing.
+  ExistingfixedproductionFSM-onlyreadcallbackdoesnotproveerrorcompletion.
+- MPUrawfdffffffbit25=0; fixedDTmask02000000, LinuxprobeORwouldmakeffffffff.
+  Thisisconfigurationdifferenceonly, NOTallow/deny/SIDpermissionmap orwrite
+  prescription. DoNOTsimplywriteMPUmask. OtherEE/sharedbusneednotallstop,
+  butsameSWINF2exclusionmustbeproven. NoPMIFtargetreadperformedin2607.
+- Resultdocscommit1b194c6; mainresults/independentreview/restorationremainignored.
+
 NEXT offline: establish actual PMIC selector/mode/enable/settling/ownership and
-clock26/52MHz/provider/security backend contracts (currentRCbit0=1 proven2605),
+clock26/52MHz/provider/security backend contracts (currentRCbit0=1 confirmed2607),
 then implement and test
 board-specific adapters. Runtime-PM/genpd and fallback POS must remain distinct;
 current Recovery provider binding/binary and XNU ownership still unverified.
 AP gates are blocked; do not simply clear TX protection or access0x180...
 Any next hardware candidate needs concrete build/review, fresh build ID and
-separate user approval. Latest2605trial complete/restored; no further image or
+separate user approval. Latest2607trial complete/restored; no further image or
 radio power/firmware write authorized. HOST_GATES_OPEN does NOT establish CONN
 off-domain clocks; vendor fresh clock detector+IP checks remain required.
 Real Conninfra power/clock/EMI, WFSYS WFDMA, BTIF/BGF hardware startup and iOS

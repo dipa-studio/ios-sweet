@@ -535,10 +535,22 @@ RC `0x104014e5` 的 bit0=1。未上电、加载固件、扫描、连接或配对
 `ec26c1e96c198d48c078548daae7232d13cce495597e77256a726f80bd95cd3c`，
 原始数据和恢复日志仍保存在 ignored 目录。
 
+首次目标读取仍有四个具体缺口：AP SWINF2 与其他执行环境的共享/独占规则；
+MPU 位图到 SID4 六字节和 SID9 `07f4` 的访问映射；PMIF/master 时钟保持条件；
+完成、err18、no-ack/parity/MPU/timeout 的归属及清除时序。当前启动参数已禁用
+已知按键、电池、触摸及 early rail/audit 路径，同步无线入口先于输入初始化，
+可排除这些已知 XNU 客户端并发；它不能排除其他执行环境干预同一 SWINF2。
+无需停止整个共享 SPMI 总线，但必须解决同一通道的所有权。
+
+MPU 快照 `0xfdffffff` 的 bit25=0，而固定 DT 的 region mask 为 `0x02000000`，
+Linux probe 会将该位 OR 入现值。这仅是配置差异；缺少 region 到目标权限的
+定义，不能把 bit25 命名为允许/拒绝，更不能据此在 XNU 直接写 `0xffffffff`。
+
 ## 下一步与验收点
 
-1. 2603 已取得 AP 三寄存器值并确认 host gates blocked (`blockers=0x2f`)；
-   下一步只能在离线审计并取得新的具体授权后实现 Conninfra 上电。
+1. 2607 已取得 AP/RC 和十个 PMIF AP 原始值并完整恢复；host gates 仍关闭
+   (`blockers=0x2f`)。下一步补齐 SID4/SID9 读取权限、唯一 SWINF2 owner、
+   错误归属与迟到完成处理，再准备首次 PMIC 读取；随后实现 Conninfra 上电。
 2. 移植 MT6983 Conninfra 供电、PMIC、时钟、复位、bus protect、
    EMI remap/MPU、RF SPI/校准和超时退出。每步核对原厂顺序；
    AP gate 与 off-domain 可读性分开验证。先证明版本寄存器和
