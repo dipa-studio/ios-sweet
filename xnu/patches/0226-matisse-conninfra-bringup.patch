@@ -1,0 +1,485 @@
+--- a/bsd/dev/sweet_ufs.c
++++ b/bsd/dev/sweet_ufs.c
+@@ -58,6 +58,7 @@
+ extern void SweetWirelessStart(void);
+ extern void SweetPMIFProbeStart(void);
+ extern void SweetPMIFSurveyStart(void);
++extern void SweetConninfraBringupStart(void);
+ 
+ #define REG_CAP         0x00
+ #define REG_IS          0x20
+@@ -1376,6 +1377,7 @@
+ 	SweetWirelessStart();
+ 	SweetPMIFProbeStart();
+ 	SweetPMIFSurveyStart();
++	SweetConninfraBringupStart();
+ 	sweet_gpu_report_marks();
+ 	/* The panel decision was made long before this point; replay it. */
+ 	for (uint32_t i = 0; i < 16; i++) {
+--- a/bsd/conf/files
++++ b/bsd/conf/files
+@@ -666,3 +666,6 @@
+ 
+ bsd/dev/mt6983_pmif_survey.c		standard
+ bsd/dev/sweet_pmif_survey.c		standard
++
++bsd/dev/mt6983_conninfra_bringup.c		standard
++bsd/dev/sweet_conninfra_bringup.c		standard
+--- /dev/null
++++ b/bsd/dev/mt6983_conninfra_bringup.c
+@@ -0,0 +1,216 @@
++/* Pinned vendor MT6983 genpd first-on order; hardware experiment only.
++ * MT6363: VRFIO18 selector11 then EN; VCN13 selector4 preserved because the
++ * production consumer's 1.35V request is rejected by its voltage table.
++ * No fabricated proof flags are passed to the separate strict APIs.
++ */
++#include "mt6983_conninfra_bringup.h"
++#define STA UINT64_C(0x1c0158a8)
++#define ACC UINT64_C(0x1c015880)
++#define DATA UINT64_C(0x1c015894)
++#define WDATA UINT64_C(0x1c015884)
++#define CLR UINT64_C(0x1c0158a4)
++#define PWR UINT64_C(0x1c001e04)
++#define ERR (1u << 18)
++#define PMIC(reg) (UINT64_C(0x400000000) | (reg))
++
++static int fail(struct mt6983_bringup *s, int result, int raw, uint64_t pa)
++{
++    if (!s->result) {
++        s->result = result; s->callback_error = raw; s->failed_address = pa;
++    }
++    return s->result;
++}
++static int tick(struct mt6983_bringup *s, uint64_t pa)
++{
++    uint64_t now = 0;
++    int rc;
++    ++s->clock_calls;
++    rc = s->io.now_us(s->io.context, &now);
++    if (rc) return fail(s, MT6983_BRINGUP_IO, rc, pa);
++    if (now < s->last_us) return fail(s, MT6983_BRINGUP_TIME, 0, pa);
++    s->last_us = now;
++    if (now >= s->deadline) return fail(s, MT6983_BRINGUP_TIMEOUT, 0, pa);
++    return 0;
++}
++static void event(struct mt6983_bringup *s, uint32_t code, uint64_t a, uint64_t b)
++{ s->io.event(s->io.context, code, a, b); }
++static int step(struct mt6983_bringup *s, unsigned int n)
++{ s->step = n; event(s, 500, n, 0); return tick(s, 0); }
++static int rd(struct mt6983_bringup *s, uint64_t pa, uint32_t *out)
++{
++    int rc;
++    if (tick(s, pa)) return s->result;
++    ++s->reads; rc = s->io.read32(s->io.context, pa, out);
++    if (rc) return fail(s, MT6983_BRINGUP_IO, rc, pa);
++    return tick(s, pa);
++}
++static int wr(struct mt6983_bringup *s, uint64_t pa, uint32_t value)
++{
++    int rc;
++    if (tick(s, pa)) return s->result;
++    ++s->writes; rc = s->io.write32(s->io.context, pa, value);
++    if (rc) return fail(s, MT6983_BRINGUP_IO, rc, pa);
++    return tick(s, pa);
++}
++static int pause_us(struct mt6983_bringup *s, uint32_t us)
++{
++    if (tick(s, 0)) return s->result;
++    s->io.delay_us(s->io.context, us);
++    return tick(s, 0);
++}
++static int sample(struct mt6983_bringup *s, uint64_t pa, uint32_t *v)
++{
++    if (rd(s, pa, v)) return s->result;
++    event(s, 501, pa, *v); return tick(s, pa);
++}
++static int write_record(struct mt6983_bringup *s, uint64_t pa, uint32_t value)
++{
++    event(s, 502, pa, value);
++    if (wr(s, pa, value)) return s->result;
++    event(s, 503, pa, value); return tick(s, pa);
++}
++static int healthy_idle(uint32_t v)
++{
++    return !(v & (14u | ERR | (1u << 17) | (15u << 11) | 0x30u)) &&
++        (v & 0x41u) == 0x41u && (v & 0x780u);
++}
++static int pmif_wait(struct mt6983_bringup *s, int response)
++{
++    unsigned int i;
++    for (i = 0; i < 256; ++i) {
++        if (rd(s, STA, &s->last_status)) return s->result;
++        if ((s->last_status & ERR) || !(s->last_status & 1))
++            return fail(s, MT6983_BRINGUP_PROTOCOL, 0, STA);
++        if (response && (s->last_status & 14) == 12) return 0;
++        if (!response && (s->last_status & 14) == 0) {
++            if (healthy_idle(s->last_status)) return 0;
++            return fail(s, MT6983_BRINGUP_PROTOCOL, 0, STA);
++        }
++        if (pause_us(s, 2)) return s->result;
++    }
++    return fail(s, MT6983_BRINGUP_TIMEOUT, 0, STA);
++}
++static int pmic_read(struct mt6983_bringup *s, uint16_t addr, uint32_t *value)
++{
++    if (rd(s, STA, &s->last_status)) return s->result;
++    if (!healthy_idle(s->last_status)) return fail(s, MT6983_BRINGUP_PROTOCOL, 0, STA);
++    if (wr(s, ACC, 0xc4000000u | addr) || pmif_wait(s, 1) ||
++        rd(s, DATA, value) || wr(s, CLR, 1) || pmif_wait(s, 0)) return s->result;
++    event(s, 501, PMIC(addr), *value);
++    return tick(s, PMIC(addr));
++}
++static int pmic_expect(struct mt6983_bringup *s, uint16_t addr, uint32_t want)
++{
++    uint32_t value;
++    if (pmic_read(s, addr, &value)) return s->result;
++    return value == want ? 0 : fail(s, MT6983_BRINGUP_READBACK, 0, PMIC(addr));
++}
++static int pmic_write(struct mt6983_bringup *s, uint16_t addr, uint8_t value)
++{
++    /* Separate fixed write allowlist: no trim, OC/IRQ, SET/CLR or PMIC unlock. */
++    if (!((addr == 0x1f2c && value == 11) ||
++        ((addr == 0x1bcd || addr == 0x1d07) && value == 1)))
++        return fail(s, MT6983_BRINGUP_ARGUMENT, 0, PMIC(addr));
++    if (rd(s, STA, &s->last_status)) return s->result;
++    if (!healthy_idle(s->last_status)) return fail(s, MT6983_BRINGUP_PROTOCOL, 0, STA);
++    event(s, 502, PMIC(addr), value);
++    if (wr(s, WDATA, value)) return s->result;
++    ++s->target_writes; /* Attempted command; even failure may have side effects. */
++    if (wr(s, ACC, 0xe4000000u | addr) || pause_us(s, 2) || pmif_wait(s, 0)) return s->result;
++    /* Write-idle alone is not a target acknowledgement. Separate readback. */
++    if (pmic_expect(s, addr, value)) return s->result;
++    event(s, 503, PMIC(addr), value); return tick(s, PMIC(addr));
++}
++static int rmw(struct mt6983_bringup *s, uint64_t pa, uint32_t mask, uint32_t value)
++{
++    uint32_t old, actual;
++    if (rd(s, pa, &old) || write_record(s, pa, (old & ~mask) | value) ||
++        sample(s, pa, &actual)) return s->result;
++    return (actual & mask) == value ? 0 : fail(s, MT6983_BRINGUP_READBACK, 0, pa);
++}
++static int poll(struct mt6983_bringup *s, uint64_t pa, uint32_t mask, uint32_t want)
++{
++    uint32_t value = 0;
++    unsigned int i;
++    for (i = 0; i < 256; ++i) {
++        if (rd(s, pa, &value)) return s->result;
++        if ((value & mask) == want) {
++            event(s, 501, pa, value); return tick(s, pa);
++        }
++        if (pause_us(s, 20)) return s->result;
++    }
++    event(s, 501, pa, value);
++    return fail(s, MT6983_BRINGUP_TIMEOUT, 0, pa);
++}
++int mt6983_conninfra_bringup_once(struct mt6983_bringup *s,
++    const struct mt6983_bringup_io *io)
++{
++    uint32_t value;
++    uint64_t now = 0;
++    unsigned int i;
++    int rc;
++    static const uint16_t regs[] = {0x1bcd,0x1f2c,0x1bd1,0x1d07,0x1b3f,0x1d0b};
++    static const uint8_t cold[] = {0,12,0,0,4,0};
++    if (!s) return MT6983_BRINGUP_ARGUMENT;
++    if (s->consumed) return MT6983_BRINGUP_REUSED;
++    s->consumed = 1;
++    if (!io || !io->read32 || !io->write32 || !io->now_us || !io->delay_us || !io->event)
++        return fail(s, MT6983_BRINGUP_ARGUMENT, 0, 0);
++    s->io = *io; ++s->clock_calls; rc = io->now_us(io->context, &now);
++    if (rc) return fail(s, MT6983_BRINGUP_IO, rc, 0);
++    if (now > UINT64_MAX - 1000000) return fail(s, MT6983_BRINGUP_TIME, 0, 0);
++    s->last_us = now; s->deadline = now + 1000000;
++    if (step(s, 1) || sample(s, PWR, &value)) return s->result;
++    if ((value & 0xc000001f) != 0x12) return fail(s, MT6983_BRINGUP_BASELINE, 0, PWR);
++    if (sample(s, 0x1c001f34, &value)) return s->result;
++    if (value & 2) return fail(s, MT6983_BRINGUP_BASELINE, 0, 0x1c001f34);
++    if (sample(s, 0x1c001f38, &value)) return s->result;
++    if (value & 2) return fail(s, MT6983_BRINGUP_BASELINE, 0, 0x1c001f38);
++    if (step(s, 2)) return s->result;
++    /* Vendor mtk-spmi-pmic reads PMIC_SWCID at 0x0b without an ID-value
++     * check. Record it; do not invent an expected revision byte. */
++    if (pmic_read(s, 0x000b, &value)) return s->result;
++    for (i = 0; i < sizeof(regs)/sizeof(regs[0]); ++i)
++        if (pmic_expect(s, regs[i], cold[i])) return s->result;
++    /* Program only the disabled rail. LP is already zero in both baselines. */
++    if (step(s, 3) || pmic_write(s, 0x1f2c, 11) || pmic_write(s, 0x1bcd, 1) ||
++        pause_us(s, 1000) || pmic_read(s, 0x1bd1, &value)) return s->result;
++    if (step(s, 4) || pmic_write(s, 0x1d07, 1) || pause_us(s, 1000) ||
++        pmic_read(s, 0x1d0b, &value) || pmic_expect(s, 0x1b3f, 4)) return s->result;
++    /* Co-clock board: no TCXO GPIO or physical26/52MHz assertion. */
++    if (step(s, 5) || rmw(s, 0x100054a0, 0x77777000, 0x11111000) ||
++        rmw(s, 0x100054b0, 0x777777, 0x111111) ||
++        rmw(s, 0x11c30000, 0x7ff8, 0x1248) || write_record(s, 0x11c30038, 12)) return s->result;
++    /* Matched genpd backend: two requests, BOTH global ACKs before clocks/reset.
++     * No invented SPM key write and no fallback PWR_CON ACK polling. */
++    if (step(s, 6)) return s->result;
++    s->domain_requested = 1;
++    if (rmw(s, PWR, 4, 4) || rmw(s, PWR, 8, 8) ||
++        poll(s, 0x1c001f34, 2, 2) || poll(s, 0x1c001f38, 2, 2)) return s->result;
++    if (step(s, 7) || rmw(s, PWR, 16, 0) || rmw(s, PWR, 2, 0) || rmw(s, PWR, 1, 1)) return s->result;
++    /* Four BUS_PROT_IGN entries in reverse order, as genpd. Direct alias writes. */
++    if (step(s, 8) || write_record(s, 0x10001c48, 0x100) ||
++        write_record(s, 0x10001c98, 1) || write_record(s, 0x10001c58, 0x1000) ||
++        write_record(s, 0x10001c98, 2)) return s->result;
++    if (step(s, 9) || write_record(s, 0x10000158, 15) ||
++        write_record(s, 0x10000154, 1) || write_record(s, 0x1000000c, 0x40000) ||
++        pause_us(s, 5000)) return s->result;
++    /* Readback gates only after complete source order; never enter0x180... on failure. */
++    if (step(s, 10) || poll(s, 0x10001c9c, 3, 0) ||
++        poll(s, 0x10001c5c, 0x1000, 0) || poll(s, 0x10001c4c, 0x100, 0) ||
++        poll(s, PWR, 0x1f, 13)) return s->result;
++    if (step(s, 11)) return s->result;
++    for (i = 0; i < 4; ++i) {
++        if (rd(s, 0x18023000, &value) || write_record(s, 0x18023000, value | 1) ||
++            pause_us(s, 20) || sample(s, 0x18023000, &value)) return s->result;
++        if ((value & 6) == 6) break;
++        if (pause_us(s, 1000)) return s->result;
++    }
++    if ((value & 6) != 6) return fail(s, MT6983_BRINGUP_TIMEOUT, 0, 0x18023000);
++    s->clocks_observed = 1;
++    if (step(s, 12) || poll(s, 0x18011000, UINT32_MAX, 0x02050100)) return s->result;
++    s->ip_version = 0x02050100;
++    if (step(s, 13)) return s->result;
++    s->result = MT6983_BRINGUP_OK;
++    return s->result;
++}
+--- /dev/null
++++ b/bsd/dev/mt6983_conninfra_bringup.h
+@@ -0,0 +1,38 @@
++#ifndef SWEET_MT6983_CONNINFRA_BRINGUP_H
++#define SWEET_MT6983_CONNINFRA_BRINGUP_H
++#include <stdint.h>
++
++/* Fixed board experiment, not the validated PMIF/provider API. The backend
++ * reserves the AP lane for this boot. No firmware, EMI or radio operation.
++ * Failure leaves hardware as recorded until a board reset; it never guesses
++ * a rollback of an operation whose completion is unknown. */
++struct mt6983_bringup_io {
++    void *context;
++    int (*read32)(void *, uint64_t, uint32_t *);
++    int (*write32)(void *, uint64_t, uint32_t);
++    int (*now_us)(void *, uint64_t *);
++    void (*delay_us)(void *, uint32_t);
++    void (*event)(void *, uint32_t, uint64_t, uint64_t);
++};
++enum { MT6983_BRINGUP_OK = 1, MT6983_BRINGUP_ARGUMENT = -1,
++    MT6983_BRINGUP_REUSED = -2, MT6983_BRINGUP_IO = -3,
++    MT6983_BRINGUP_TIME = -4, MT6983_BRINGUP_TIMEOUT = -5,
++    MT6983_BRINGUP_BASELINE = -6, MT6983_BRINGUP_PROTOCOL = -7,
++    MT6983_BRINGUP_READBACK = -8 };
++/* Marker ABI1: 500 step, 501 raw read, 502 write intent, 503 write returned.
++ * PMIC read/write events use (4<<32)|register as address; AP uses PA.
++ * a step is announced before any IO, even a potentially blocking MMIO.
++ */
++struct mt6983_bringup {
++    struct mt6983_bringup_io io;
++    uint64_t deadline, last_us, failed_address;
++    uint32_t step, last_status, reads, writes, clock_calls, ip_version;
++    uint32_t target_writes, domain_requested, clocks_observed;
++    int consumed, result, callback_error;
++};
++/* One attempt. Global 1 s deadline includes diagnostics. Each poll <=256;
++ * callbacks must be bounded because software cannot preempt a hung MMIO.
++ * Success means fresh detector6 and IP02050100, not WLAN/BT readiness. */
++int mt6983_conninfra_bringup_once(struct mt6983_bringup *,
++    const struct mt6983_bringup_io *);
++#endif
+--- /dev/null
++++ b/bsd/dev/sweet_conninfra_bringup.c
+@@ -0,0 +1,195 @@
++/* Opt-in fixed MT6983 common-domain bring-up. No firmware or root writes. */
++#if defined(ARM64_BOARD_CONFIG_SWEET)
++#include <sys/param.h>
++#include <sys/systm.h>
++#include <kern/clock.h>
++#include <pexpert/pexpert.h>
++#include <pexpert/device_tree.h>
++#include "sweet_spmi.h"
++#include "mt6983_conninfra_bringup.h"
++extern vm_offset_t ml_io_map_unmappable(vm_offset_t, vm_size_t, unsigned int);
++extern void ml_io_unmap(vm_offset_t, vm_size_t);
++extern void sweet_mark(uint32_t, uint64_t, uint64_t);
++void SweetConninfraBringupStart(void);
++/* 493 entry;494 gate;495 maps;496 config;497 result;498 counters;499 cleanup.
++ * 500..503 core events, 504 final PMIF STA+error/address, 505 clock words.
++ */
++static struct mt6983_bringup bringup_session;
++static const uint32_t pages[] = {0x1c014000,0x1c800000,0x1c000000,
++    0x10000000,0x10004000,0x11c30000,0x1c010000,0x18020000,0x18010000};
++struct bringup_maps { vm_offset_t va[9]; };
++static uint32_t bringup_load(vm_offset_t address)
++{
++    uint32_t value = *(volatile uint32_t *)address;
++    __asm__ volatile("dmb oshld" ::: "memory");
++    return value;
++}
++static void bringup_store(vm_offset_t address, uint32_t value)
++{
++    __asm__ volatile("dmb oshst" ::: "memory");
++    *(volatile uint32_t *)address = value;
++    __asm__ volatile("dmb oshst" ::: "memory");
++}
++static bool
++bringup_board(void)
++{
++    DTEntry root;
++    const char *list;
++    unsigned int bytes;
++    bool board = false, soc = false;
++    if (SecureDTLookupEntry(NULL, "/", &root) != kSuccess ||
++        SecureDTGetProperty(root, "compatible", (const void **)&list,
++        &bytes) != kSuccess || bytes == 0 || bytes > 512)
++        return false;
++    while (bytes != 0) {
++        size_t n = strnlen(list, bytes);
++        if (n == bytes) return false;
++        if (n == sizeof("xiaomi,matisse") - 1 &&
++            memcmp(list, "xiaomi,matisse", n) == 0) board = true;
++        if (n == sizeof("mediatek,mt6983") - 1 &&
++            memcmp(list, "mediatek,mt6983", n) == 0) soc = true;
++        list += n + 1;
++        bytes -= (unsigned int)(n + 1);
++    }
++    return board && soc;
++}
++
++static bool
++bringup_clients_disabled(void)
++{
++    static const char * const required[] = {
++        "sweetkeys", "sweettouch", "sweetbattery"
++    };
++    static const char * const optional[] = {
++        "sweetpmicaudit", "sweettouchrails"
++    };
++    unsigned int i, value;
++    for (i = 0; i < sizeof(required) / sizeof(required[0]); ++i) {
++        value = 1;
++        if (!PE_parse_boot_argn(required[i], &value, sizeof(value)) || value)
++            return false;
++    }
++    for (i = 0; i < sizeof(optional) / sizeof(optional[0]); ++i) {
++        value = 0;
++        (void)PE_parse_boot_argn(optional[i], &value, sizeof(value));
++        if (value) return false;
++    }
++    return true;
++}
++
++
++static vm_offset_t bringup_va(struct bringup_maps *m, uint64_t pa)
++{
++    unsigned int i;
++    for (i = 0; i < 9; ++i) {
++        if (pa < pages[i] || pa - pages[i] >= 0x4000) continue;
++        if (!m->va[i]) {
++            /* CONN pages are not mapped until the core reaches detector/IP. */
++            if (i < 7 || bringup_session.step < 11) return 0;
++            m->va[i] = ml_io_map_unmappable(pages[i], 0x4000, 7);
++        }
++        return m->va[i] ? m->va[i] + (vm_offset_t)(pa - pages[i]) : 0;
++    }
++    return 0;
++}
++static int bringup_read(void *opaque, uint64_t pa, uint32_t *value)
++{
++    static const uint32_t allowed[] = {0x1c0158a8,0x1c015894,0x1c001e04,
++        0x1c001f34,0x1c001f38,0x100054a0,0x100054b0,0x11c30000,
++        0x10001c9c,0x10001c5c,0x10001c4c,0x18023000,0x18011000};
++    unsigned int i;
++    vm_offset_t va;
++    for (i = 0; i < sizeof(allowed)/sizeof(allowed[0]); ++i) if (pa == allowed[i]) break;
++    if (i == sizeof(allowed)/sizeof(allowed[0])) return -1;
++    if (pa == 0x18023000 && bringup_session.step != 11) return -1;
++    if (pa == 0x18011000 && (!bringup_session.clocks_observed || bringup_session.step != 12)) return -1;
++    va = bringup_va(opaque, pa);
++    if (!va) return -1;
++    *value = bringup_load(va); return 0;
++}
++static int bringup_write(void *opaque, uint64_t pa, uint32_t value)
++{
++    vm_offset_t va;
++    int allowed = 0;
++    if (pa == 0x1c015880) {
++        static const uint32_t commands[] = {0xc400000b,0xc4001bcd,0xc4001f2c,
++            0xc4001bd1,0xc4001d07,0xc4001b3f,0xc4001d0b,
++            0xe4001f2c,0xe4001bcd,0xe4001d07};
++        unsigned int i;
++        for (i = 0; i < sizeof(commands)/sizeof(commands[0]); ++i)
++            if (value == commands[i]) allowed = 1;
++    } else if (pa == 0x1c015884) allowed = value == 11 || value == 1;
++    else if (pa == 0x1c0158a4) allowed = value == 1;
++    else if (pa == 0x10001c48) allowed = value == 0x100;
++    else if (pa == 0x10001c98) allowed = value == 1 || value == 2;
++    else if (pa == 0x10001c58) allowed = value == 0x1000;
++    else if (pa == 0x10000158) allowed = value == 15;
++    else if (pa == 0x10000154) allowed = value == 1;
++    else if (pa == 0x1000000c) allowed = value == 0x40000;
++    else if (pa == 0x11c30038) allowed = value == 12;
++    else if (pa == 0x1c001e04) allowed = bringup_session.step == 6 || bringup_session.step == 7;
++    else if (pa == 0x100054a0 || pa == 0x100054b0 || pa == 0x11c30000) allowed = bringup_session.step == 5;
++    else if (pa == 0x18023000) allowed = bringup_session.step == 11 && (value & 1);
++    if (!allowed) return -1;
++    va = bringup_va(opaque, pa); if (!va) return -1;
++    bringup_store(va, value); return 0;
++}
++static int bringup_now(void *opaque, uint64_t *value)
++{
++    uint64_t ns; (void)opaque;
++    absolutetime_to_nanoseconds(mach_absolute_time(), &ns); *value = ns / 1000;
++    return 0;
++}
++static void bringup_delay(void *opaque, uint32_t us) { (void)opaque; delay(us); }
++static void bringup_event(void *opaque, uint32_t code, uint64_t a, uint64_t b)
++{ (void)opaque; sweet_mark(code, a, b); }
++void SweetConninfraBringupStart(void)
++{
++    static const struct {uint32_t pa, value;} baseline[] = {
++        {0x1c015000,1},{0x1c015024,0x1fbfff},{0x1c015150,0x1ebfff},
++        {0x1c0153b8,1},{0x1c0158a8,0x8441},{0x1c801004,0},
++        {0x1c801008,0},{0x1c801010,1},{0x1c8010fc,0x100018},{0x1c0159b0,0xfdffffff}
++    };
++    static const uint32_t clocks[] = {0x100000a0,0x10000120,0x1c013008,0x1c013014};
++    static const char *const conflicting[] = {"sweetpmifprobe","sweetpmifdiag","sweetpmifsurvey"};
++    struct bringup_maps maps = {{0}};
++    struct mt6983_bringup_io io = {&maps,bringup_read,bringup_write,bringup_now,bringup_delay,bringup_event};
++    unsigned int mode = 0, conn = 0, i, bits = 0, unmapped = 0, reason = 0;
++    if (!PE_parse_boot_argn("sweetconnboot", &mode, sizeof(mode)) || !mode) return;
++    sweet_mark(493, 1, mode);
++    if (mode != 1) {reason = 1; goto out;}
++    if (!PE_parse_boot_argn("sweetconn", &conn, sizeof(conn)) || conn != 1 || !bringup_board()) {reason = 2; goto out;}
++    if (!bringup_clients_disabled()) {reason = 3; goto out;}
++    for (i = 0; i < 3; ++i) {
++        unsigned int value = 0;
++        (void)PE_parse_boot_argn(conflicting[i], &value, sizeof(value));
++        if (value) {reason = 7; goto out;}
++    }
++    if (sweet_spmi_probe_reserve()) {reason = 4; goto out;}
++    for (i = 0; i < 7; ++i) {
++        maps.va[i] = ml_io_map_unmappable(pages[i], 0x4000, 7);
++        if (maps.va[i]) bits |= 1u << i;
++    }
++    sweet_mark(495, bits, 0);
++    if (bits != 127) {reason = 5; goto out;}
++    for (i = 0; i < 10; ++i) {
++        uint32_t value = bringup_load(bringup_va(&maps, baseline[i].pa));
++        sweet_mark(496, baseline[i].pa, value);
++        if (value != baseline[i].value) reason = 6;
++    }
++    if (reason) goto out;
++    for (i = 0; i < 4; ++i) sweet_mark(505, clocks[i], bringup_load(bringup_va(&maps, clocks[i])));
++    (void)mt6983_conninfra_bringup_once(&bringup_session, &io);
++    sweet_mark(497, (uint32_t)bringup_session.result, bringup_session.step);
++    sweet_mark(498, ((uint64_t)bringup_session.reads << 32) | bringup_session.writes,
++        ((uint64_t)bringup_session.target_writes << 32) | bringup_session.ip_version);
++    sweet_mark(504, ((uint64_t)bringup_session.last_status << 32) | (uint32_t)bringup_session.callback_error,
++        bringup_session.failed_address);
++out:
++    if (reason) sweet_mark(494, reason, 0);
++    for (i = 9; i > 0; --i) if (maps.va[i-1]) {
++        ml_io_unmap(maps.va[i-1], 0x4000); unmapped |= 1u << (i-1);
++    }
++    sweet_mark(499, unmapped, 0);
++}
++#endif

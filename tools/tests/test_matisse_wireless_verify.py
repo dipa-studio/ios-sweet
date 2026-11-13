@@ -110,7 +110,7 @@ class PackagingGuardTests(unittest.TestCase):
         self.assertTrue(result['verified'])
         self.assertEqual(result['build_kernel']['path'], str(self.kernel.resolve()))
         self.assertEqual(result['build_kernel']['sha256'], guard.sha256(kernel()))
-        self.assertEqual(len(result['canonical_sources']), 21)
+        self.assertEqual(len(result['canonical_sources']), 24)
         self.assertEqual([entry['name'] for entry in result['segments']], ['__TEXT', '__DATA'])
         self.assertEqual(result['payload'], result['expected_payload'])
         self.assertFalse(result['build_id']['linked_instruction_verified'])
@@ -177,7 +177,7 @@ class PackagingGuardTests(unittest.TestCase):
         self.assert_rejected('required file is absent')
         shutil.copyfile(self.canonical / path.name, path)
         (self.canonical / 'unexpected.c').write_text('extra')
-        self.assert_rejected('fixed twenty-one')
+        self.assert_rejected('fixed twenty-four')
 
     def test_ufs_source_id_mismatch_duplicate_or_expression_rejected(self):
         source = self.root / guard.SOURCE_RELATIVE / 'sweet_ufs.c'

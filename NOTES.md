@@ -1,5 +1,37 @@
 # iOS 16 on sweet (Redmi Note 10 Pro, SM7150) - working notes
-## ACTIVE WIRELESS2609 RESTORED; CONTINUED DEVICE TESTING AUTHORIZED
+## ACTIVE WIRELESS2610 PREPARATION: COMMON-DOMAIN BRING-UP
+
+Continue under the user's standing authorization above/below for substantial
+local-build device testing. Device last independently restored after2609;
+no2610 device write yet. Local2610 CLT make install exited0; installed kernel equals linked output.
+New canonical core/header/board wrapper and patch0226 implement fixed SID4
+VRFIO18 selector11 + enable, VCN13 enable preserving selector4, vendor pinmux,
+matched MT6983 genpd global ACK sequence, four reverse BUS_PROT_IGN clears,
+AP2CONN HCLK, fresh detector6 then IP02050100. Three PMIC target writes maximum;
+no firmware/EMI/MPU/radio access. SWCID is raw address0x0b, not guessed0x09=63.
+Single consumed session, global1s including marks, each poll bounded256;
+first failure stops, records partial state, no speculative rollback until reset.
+Separate experiment, no strict provider/PMIF readiness proofs fabricated.
+
+Actual C tests under ASan/UBSan cover all485 success-path callback failures,
+time boundaries/marker latency, rail readback, missing global ACK, protection,
+clock detector, board gates/maps/config and exact commands. Normal full boot
+projects155 marks, four detector attempts164 within170; RC capture disabled.
+50 wireless +152 PMIF +26 Conninfra tests passed before final small poll-test
+addition. Core arm64 iOS16 cross-compile passed. Artifacts ignored under
+research/matisse/20261113-wireless/{build2610*,tests2610*,bringup2610-preparation/}.
+Final new-core test addition also passed7/7. Actual Mach-O MOV/BL verifies
+build0x2610 and UFS -> bring-up call chain; patch0226 reconstructs all source.
+Kernel16842880B SHA256 6070cdfabadc245d9a384a4e37f2e649af9a3505aa6780717c4dd938f09a8b5c.
+Image7118848B SHA256 1044ed762b7eb5afaebda6709dcb544bbd46ef1afa9b9f979d7a7c50150f1d2c.
+Payload16844784B SHA256 707819ab9b37d2986305c75e9a6ab0174c972124485a6cc55c9e156170cdc6c6.
+Expected full boot_a SHA256 20e3e34e8b4eab459d3101b41768a419947595b8ecae88fce136138271097810.
+Packaging verifier PASS; independent linked reviewe4284098...23c058e PASS.
+Read-only preflight passed, baseline boot_a still exact backup c4b70daf...ec707d8.
+No CI run. Next execute2610 under standing authorization, then full restoration
+and independent64MiB host read/hash before interpreting fresh markers.
+
+## PREVIOUS WIRELESS2609 RESTORED; CONTINUED DEVICE TESTING AUTHORIZED
 
 Human approved exact2609 image490bfbd1. Runner exited0; manual fastboot91.68s,
 full64MiB boot_a restored; journalcomplete-restored-Recovery/pendingfalse.

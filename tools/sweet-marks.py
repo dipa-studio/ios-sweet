@@ -225,6 +225,19 @@ NAMES = {
     490: 'PMIF survey session: a=completed<<32|result32 b=attempted count',
     491: 'PMIF survey cleanup: a=unmapped mask b=0',
     492: 'PMIF survey metadata: a=subtype b=value',
+    493: 'Conninfra bring-up entry: a=ABI b=mode',
+    494: 'Conninfra bring-up gate: a=reason b=0',
+    495: 'Conninfra bring-up AP mappings: a=mask b=0',
+    496: 'Conninfra bring-up PMIF config: a=PA b=value',
+    497: 'Conninfra bring-up result: a=signed32 result b=step',
+    498: 'Conninfra bring-up counts: a=reads<<32|writes b=PMIC writes<<32|IP',
+    499: 'Conninfra bring-up cleanup: a=unmapped mask b=0',
+    500: 'Conninfra bring-up step: a=step b=0',
+    501: 'Conninfra bring-up read: a=PA or SID<<32|register b=value',
+    502: 'Conninfra bring-up write intent: a=PA or SID<<32|register b=value',
+    503: 'Conninfra bring-up write returned: a=PA or SID<<32|register b=value',
+    504: 'Conninfra bring-up final: a=STA<<32|callback error b=failed address',
+    505: 'Conninfra bring-up raw AP clock: a=PA b=value',
 }
 
 
