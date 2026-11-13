@@ -1,0 +1,377 @@
+--- a/bsd/conf/files
++++ b/bsd/conf/files
+@@ -108,6 +108,7 @@
+ bsd/dev/sweet_gpu_queue.c		standard
+ bsd/dev/sweet_gpu_runtime.c		standard
+ bsd/dev/mt6983_conninfra.c		standard
++bsd/dev/mt6983_conninfra_power.c		standard
+ bsd/dev/mtk_bt_h4.c			standard
+ bsd/dev/mtk_bt_firmware.c		standard
+ bsd/dev/mtk_btif_pio.c			standard
+--- /dev/null
++++ b/bsd/dev/mt6983_conninfra_power.c
+@@ -0,0 +1,216 @@
++/* Lifecycle only: platform operations and their electrical proof belong to
++ * an independently reviewed board provider. This file performs no MMIO.
++ */
++#include "mt6983_conninfra_power.h"
++
++struct phase {
++    struct mt6983_power *power;
++    uint64_t deadline;
++    uint64_t last;
++    uint32_t *callbacks;
++    struct mt6983_power_error error;
++};
++
++static int
++fail(struct phase *p, int result, int raw, enum mt6983_power_operation op)
++{
++    if (!p->error.result) {
++        p->error.result = result;
++        p->error.callback_error = raw;
++        p->error.operation = op;
++    }
++    return result;
++}
++
++static int
++phase_begin(struct phase *p, struct mt6983_power *power, uint32_t *count)
++{
++    int error;
++    *p = (struct phase){0};
++    p->power = power;
++    p->callbacks = count;
++    error = power->io.now_us(power->io.context, &p->last);
++    if (error)
++        return fail(p, MT6983_POWER_IO, error, MT6983_POWER_NONE);
++    if (power->time_valid && p->last < power->last_time_us)
++        return fail(p, MT6983_POWER_TIME, 0, MT6983_POWER_NONE);
++    power->time_valid = 1;
++    power->last_time_us = p->last;
++    if (p->last > UINT64_MAX - power->limits.timeout_us)
++        return fail(p, MT6983_POWER_TIME, 0, MT6983_POWER_NONE);
++    p->deadline = p->last + power->limits.timeout_us;
++    return 0;
++}
++
++static int
++time_check(struct phase *p, enum mt6983_power_operation op)
++{
++    uint64_t now = 0;
++    int error = p->power->io.now_us(p->power->io.context, &now);
++    if (error)
++        return fail(p, MT6983_POWER_IO, error, op);
++    if (now < p->last)
++        return fail(p, MT6983_POWER_TIME, 0, op);
++    p->last = now;
++    p->power->last_time_us = now;
++    if (now >= p->deadline)
++        return fail(p, MT6983_POWER_TIMEOUT, 0, op);
++    return 0;
++}
++
++static int
++before_callback(struct phase *p, enum mt6983_power_operation op)
++{
++    if (*p->callbacks >= p->power->limits.max_callbacks)
++        return fail(p, MT6983_POWER_BUDGET, 0, op);
++    if (time_check(p, op))
++        return p->error.result;
++    ++*p->callbacks;
++    return 0;
++}
++
++static int
++operation(struct phase *p, enum mt6983_power_operation op, uint32_t resource)
++{
++    struct mt6983_power *s = p->power;
++    enum mt6983_power_effect effect = MT6983_POWER_UNKNOWN;
++    uint32_t poll;
++    int error;
++
++    if (before_callback(p, op))
++        return p->error.result;
++    s->attempted |= 1u << op;
++    error = s->io.request(s->io.context, op, p->deadline, &effect);
++    if (error) {
++        if (effect != MT6983_POWER_NO_EFFECT)
++            s->uncertain |= resource;
++        /* Preserve the request error even if time/cleanup also fails. */
++        return fail(p, MT6983_POWER_IO, error, op);
++    }
++    s->uncertain |= resource;
++    if (effect != MT6983_POWER_ISSUED)
++        return fail(p, MT6983_POWER_PROTOCOL, 0, op);
++    if (time_check(p, op))
++        return p->error.result;
++
++    for (poll = 0; poll < s->limits.max_polls; poll++) {
++        int complete = -1;
++        if (before_callback(p, op))
++            return p->error.result;
++        error = s->io.observe(s->io.context, op, p->deadline, &complete);
++        if (error)
++            return fail(p, MT6983_POWER_IO, error, op);
++        if (complete != 0 && complete != 1)
++            return fail(p, MT6983_POWER_PROTOCOL, 0, op);
++        if (time_check(p, op))
++            return p->error.result;
++        if (complete) {
++            s->uncertain &= ~resource;
++            s->completed |= 1u << op;
++            return 0;
++        }
++    }
++    return fail(p, MT6983_POWER_TIMEOUT, 0, op);
++}
++
++/* Stop at the first cleanup fault. In particular no dependent vote is
++ * released after an uncertain PUT or unconfirmed domain-off acknowledgement.
++ */
++static int
++cleanup(struct mt6983_power *s)
++{
++    static const enum mt6983_power_operation put[] = {
++        MT6983_POWER_PINMUX_PUT, MT6983_POWER_CLOCK_PUT,
++        MT6983_POWER_VCN13_PUT, MT6983_POWER_VRFIO18_PUT
++    };
++    static const uint32_t resources[] = {
++        MT6983_POWER_PINMUX_VOTE, MT6983_POWER_CLOCK_VOTE,
++        MT6983_POWER_VCN13_VOTE, MT6983_POWER_VRFIO18_VOTE
++    };
++    struct phase p;
++    unsigned i;
++
++    if (phase_begin(&p, s, &s->cleanup_callbacks))
++        goto failed;
++    if (s->held & MT6983_POWER_DOMAIN_VOTE) {
++        if (operation(&p, MT6983_POWER_PROTECT, MT6983_POWER_DOMAIN_VOTE))
++            goto failed;
++        if (operation(&p, MT6983_POWER_DOMAIN_OFF, MT6983_POWER_DOMAIN_VOTE))
++            goto failed;
++        s->held &= ~MT6983_POWER_DOMAIN_VOTE;
++    }
++    for (i = 0; i < sizeof(put) / sizeof(put[0]); i++) {
++        if (!(s->held & resources[i]))
++            continue;
++        if (operation(&p, put[i], resources[i]))
++            goto failed;
++        s->held &= ~resources[i];
++    }
++    s->state = MT6983_POWER_CLEAN;
++    return 0;
++
++failed:
++    s->cleanup_error = p.error;
++    if (!s->first_error.result)
++        s->first_error = p.error;
++    s->state = MT6983_POWER_RECOVERY_REQUIRED;
++    return p.error.result;
++}
++
++int
++mt6983_power_on(struct mt6983_power *s, const struct mt6983_power_io *io,
++    uint32_t prerequisites, const struct mt6983_power_limits *limits)
++{
++    static const enum mt6983_power_operation get[] = {
++        MT6983_POWER_VRFIO18_GET, MT6983_POWER_VCN13_GET,
++        MT6983_POWER_CLOCK_GET, MT6983_POWER_PINMUX_GET,
++        MT6983_POWER_DOMAIN_ON
++    };
++    struct phase p;
++    unsigned i;
++
++    if (!s || !io || !limits || !io->now_us || !io->request || !io->observe ||
++        !limits->timeout_us || !limits->max_callbacks ||
++        limits->max_callbacks > 1024 || !limits->max_polls ||
++        limits->max_polls > 256)
++        return MT6983_POWER_ARGUMENT;
++    if (s->state != MT6983_POWER_NEW)
++        return MT6983_POWER_STATE;
++    if (prerequisites != MT6983_POWER_REQUIRED)
++        return MT6983_POWER_PREREQUISITE;
++
++    s->io = *io;
++    s->limits = *limits;
++    s->state = MT6983_POWER_RUNNING;
++    if (phase_begin(&p, s, &s->forward_callbacks))
++        goto failed;
++    for (i = 0; i < sizeof(get) / sizeof(get[0]); i++) {
++        uint32_t resource = 1u << i;
++        if (operation(&p, get[i], resource))
++            goto failed;
++        s->held |= resource;
++    }
++    s->state = MT6983_POWER_HOST_ON;
++    return MT6983_POWER_OK;
++
++failed:
++    s->first_error = p.error;
++    if (s->uncertain)
++        s->state = MT6983_POWER_RECOVERY_REQUIRED;
++    else if (s->held)
++        (void)cleanup(s);
++    else
++        s->state = MT6983_POWER_CLEAN;
++    return s->first_error.result;
++}
++
++int
++mt6983_power_off(struct mt6983_power *s)
++{
++    if (!s)
++        return MT6983_POWER_ARGUMENT;
++    if (s->state != MT6983_POWER_HOST_ON)
++        return MT6983_POWER_STATE;
++    s->state = MT6983_POWER_RUNNING;
++    return cleanup(s);
++}
+--- /dev/null
++++ b/bsd/dev/mt6983_conninfra_power.h
+@@ -0,0 +1,145 @@
++#ifndef SWEET_MT6983_CONNINFRA_POWER_H
++#define SWEET_MT6983_CONNINFRA_POWER_H
++
++#include <stdint.h>
++
++/* External, current board facts, NOT facts established by this core. In
++ * particular, Recovery regulator users/voltage and historical 26MHz logs do
++ * not attest these. There is deliberately no backend or startup hook here.
++ */
++#define MT6983_POWER_BOARD (1u << 0)       /* matisse/MT6983 */
++#define MT6983_POWER_PROVIDER (1u << 1)    /* reviewed XNU provider, not Linux PM */
++#define MT6983_POWER_PMIC (1u << 2)        /* SID4 rail selectors/mode/handshakes */
++#define MT6983_POWER_CLOCK (1u << 3)       /* current RC/LG and 26/52MHz/XO path */
++#define MT6983_POWER_PINMUX (1u << 4)
++#define MT6983_POWER_SECURITY (1u << 5)   /* AP access and secure ownership */
++#define MT6983_POWER_EXCLUSIVE (1u << 6)  /* serialized lifecycle, no radio users */
++#define MT6983_POWER_OFF_BASELINE (1u << 7) /* domain off, all protect ACKs set */
++#define MT6983_POWER_VOTES (1u << 8)      /* own vote/release and shared policy */
++#define MT6983_POWER_REQUIRED 0x1ffu
++
++enum mt6983_power_operation {
++    MT6983_POWER_NONE = 0,
++    MT6983_POWER_VRFIO18_GET, /* reference common-on target 1.7V, normal mode */
++    MT6983_POWER_VCN13_GET,   /* reference common-on target 1.35V, normal mode */
++    MT6983_POWER_CLOCK_GET,
++    MT6983_POWER_PINMUX_GET,
++    MT6983_POWER_DOMAIN_ON,
++    MT6983_POWER_PROTECT,
++    MT6983_POWER_DOMAIN_OFF,
++    MT6983_POWER_PINMUX_PUT,
++    MT6983_POWER_CLOCK_PUT,
++    MT6983_POWER_VCN13_PUT,
++    MT6983_POWER_VRFIO18_PUT
++};
++
++#define MT6983_POWER_VRFIO18_VOTE (1u << 0)
++#define MT6983_POWER_VCN13_VOTE (1u << 1)
++#define MT6983_POWER_CLOCK_VOTE (1u << 2)
++#define MT6983_POWER_PINMUX_VOTE (1u << 3)
++#define MT6983_POWER_DOMAIN_VOTE (1u << 4)
++
++enum mt6983_power_effect {
++    MT6983_POWER_UNKNOWN = 0, /* default for any malformed/error callback */
++    MT6983_POWER_NO_EFFECT = 1, /* failure proven to have changed nothing */
++    MT6983_POWER_ISSUED = 2 /* request accepted; MUST observe completion */
++};
++
++enum mt6983_power_result {
++    MT6983_POWER_OK = 0,
++    MT6983_POWER_ARGUMENT = -1,
++    MT6983_POWER_STATE = -2,
++    MT6983_POWER_PREREQUISITE = -3,
++    MT6983_POWER_IO = -4,
++    MT6983_POWER_TIMEOUT = -5,
++    MT6983_POWER_BUDGET = -6,
++    MT6983_POWER_TIME = -7,
++    MT6983_POWER_PROTOCOL = -8
++};
++
++enum mt6983_power_state {
++    MT6983_POWER_NEW = 0,
++    MT6983_POWER_RUNNING,
++    MT6983_POWER_HOST_ON, /* not IP/off-domain/firmware/radio ready */
++    MT6983_POWER_CLEAN,   /* own votes released, not all shared rails off */
++    MT6983_POWER_RECOVERY_REQUIRED
++};
++
++/* Callbacks must return promptly, honor deadline_us, and never retry a
++ * possibly issued request. The core cannot preempt a blocked callback.
++ * request is invoked ONCE per operation. Zero requires ISSUED; a nonzero
++ * error permits NO_EFFECT only if there was no side effect or new vote.
++ * Partial operations are UNKNOWN. observe is read-only, returns complete
++ * 0/1 on success, and must confirm the entire operation, including ownership
++ * and required ACK/settling, not just request register readback.
++ *
++ * GET acquires a private vote even if another owner already enables a rail;
++ * PUT releases only that vote and preserves other users/configuration.
++ * DOMAIN_ON/OFF encapsulate one reviewed provider's complete sequence. Do
++ * not mix genpd global ACKs with the fallback PWR_CON ACK/order. PROTECT
++ * completion means ALL required bus directions have fresh asserted ACKs.
++ * DOMAIN_OFF may reset/isolate/gate/remove domain power ONLY after PROTECT;
++ * no external actor may invalidate that barrier while this owner runs.
++ * No EMI, RF SPI, ADIE, calibration, firmware or radio work belongs here.
++ */
++struct mt6983_power_io {
++    void *context;
++    int (*now_us)(void *, uint64_t *);
++    int (*request)(void *, enum mt6983_power_operation, uint64_t deadline_us,
++        enum mt6983_power_effect *);
++    int (*observe)(void *, enum mt6983_power_operation, uint64_t deadline_us,
++        int *complete);
++};
++
++struct mt6983_power_limits {
++    uint32_t timeout_us; /* per phase; independent reserve for cleanup */
++    uint32_t max_callbacks; /* request + observe; 1..1024 per phase */
++    uint32_t max_polls; /* 1..256 per operation, also bounds stalled clocks */
++};
++
++struct mt6983_power_error {
++    int result;
++    int callback_error;
++    enum mt6983_power_operation operation;
++};
++
++/* Zero-initialize once. Never reset/reuse this object to recover unknown
++ * hardware state. Calls are synchronous, serial, non-reentrant; callbacks
++ * must not modify it. io/limits/output must not overlap this storage.
++ * held = acquired and not CONFIRMED released (a historical ledger, not a
++ * physical-state measurement). uncertain takes precedence: a failed PUT may
++ * already have released its vote, so never derive a retry from held. Only
++ * held & ~uncertain denotes votes still confirmed owned by this transaction.
++ * uncertain also includes possibly acquired votes not yet in held.
++ * first_error is sticky; cleanup_error never replaces it. A refused API call
++ * leaves the transaction unchanged. No automatic recovery/replay is offered.
++ */
++struct mt6983_power {
++    enum mt6983_power_state state;
++    struct mt6983_power_io io;
++    struct mt6983_power_limits limits;
++    uint32_t held;
++    uint32_t uncertain;
++    uint32_t attempted; /* operation bits whose request callback was invoked */
++    uint32_t completed; /* operation bits confirmed by observe */
++    uint32_t forward_callbacks;
++    uint32_t cleanup_callbacks;
++    struct mt6983_power_error first_error;
++    struct mt6983_power_error cleanup_error;
++    uint64_t last_time_us;
++    int time_valid;
++};
++
++/* Checks all prerequisites/arguments before invoking ANY callback. On a
++ * known-no-effect failure, unwinds confirmed votes in reverse dependency
++ * order with a separate budget. Unknown completion retains all dependencies
++ * and requires external recovery. Terminal transactions cannot be restarted.
++ */
++int mt6983_power_on(struct mt6983_power *, const struct mt6983_power_io *,
++    uint32_t prerequisites, const struct mt6983_power_limits *);
++/* Allowed only from HOST_ON. Requires quiescent/exclusive ownership to remain
++ * valid. Failed protection or cleanup stops immediately, retaining resources.
++ */
++int mt6983_power_off(struct mt6983_power *);
++
++#endif

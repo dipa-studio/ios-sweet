@@ -323,11 +323,44 @@ Linux runtime PM 入口；当前 Recovery 的 provider 二进制及实际绑定�
 复制。完整审计在 ignored `conninfra-power-audit.md`，没有新增 MMIO 或
 设备写入。
 
-下一步实现无 MMIO、无启动 hook 的注入式事务模型：显式检查 PMIC rail
-votes、实际 26/52 MHz 时钟选择、pinmux、shared ownership、genpd/backend 和
-secure permissions；每个阶段保存确认状态与首个错误，ACK/保护超时立即
-停止，失败回滚必须先确认保护再撤销电源，无法确认时保持资源并标记
-recovery-required。完成测试和代码复核后，再单独申请硬件动作。
+已实现无 MMIO、无启动 hook 的注入式事务核心
+`xnu/wireless/mt6983_conninfra_power.{c,h}`，补丁 0220 只增加源码和
+一个构建对象。它没有硬件后端，也没有接入 `SweetWirelessStart`。
+
+调用方必须先证明九项当前前提：板型、经过复核的 XNU provider、PMIC
+rail/selector/模式/握手、RC/LG 和 26/52 MHz 时钟、pinmux、secure 权限、
+串行独占生命周期、domain-off 且完整保护 ACK 的初始状态、共享票据策略。
+缺任一项就在任何回调之前拒绝；这些标志是外部契约，核心不会验证电压
+或自动取得所有权，现有 Recovery/历史日志不足以设置它们。
+
+上电依次请求并观察 VRFIO18、VCN13、时钟、pinmux、domain 的私有票据；
+关电先建立并确认全部方向的总线保护，再请求 domain-off 并确认，最后
+逆序释放自己的 pinmux/时钟/rail 票据。完整 provider 的寄存器顺序、ACK、
+settling 和 ownership 均由后端负责，不能拼接 genpd 与备用 SPM 序列。
+共享资源即使已启用也必须取得自己的票据，释放不能影响其他使用者。
+
+请求每项只调用一次，接受后必须观察完整完成。失败默认表示可能已生效；
+只有明确证明无副作用才允许回滚之前的确认票据。未知完成、保护失败或
+关电 ACK 未确认时立即停止，保留依赖并进入 `RECOVERY_REQUIRED`，禁止重试。
+首错永久保存，清理错误另记。`held` 是已取得且尚未确认释放的历史账本；
+`uncertain` 优先，不能据此盲目再次释放可能已经撤销的票据。
+
+前进与回滚各有独立截止时间和调用预算；每项另有轮询次数上限。跨阶段
+检查时间倒退及截止时间加法溢出，静止时钟也不能造成无限等待。回调必须
+有界并遵守截止时间，核心无法中断一个阻塞的回调。每阶段最多 1024 次
+request/observe、2049 次时间读取。成功只表示 host 上电事务完成，不证明
+CONN off-domain 可读、固件执行或 WLAN/蓝牙可用。
+
+75/75 定向测试通过，新增 13 组实际 C ASan/UBSan 测试：逐项请求/观察故障、
+清理屏障、共享票据、首错与清理双故障、预算/时钟边界、重入及终态拒绝。
+独立复核的 7 个危险源码变体均被测试拒绝。严格 iOS16 arm64 单文件编译及
+隔离本机 CLT 完整内核 `make install` 均成功，13 个规范文件与构建副本
+字节一致，公开事务入口没有直接 B/BL 调用者。没有新 CI run 或设备操作。
+离线产物 `kernel2604.development.sweet` 为 16,808,136 字节，SHA256
+`be97e1de29ca227a5be68e66be06fd2906433896cf941d901a7982fefd11f7b1`；
+manifest、日志保存在 ignored `research/matisse/20261113-wireless/`。
+这只是产物标签：原 UFS build ID 保持 2603，未生成或授权 2604 启动镜像。
+下一步接入经过验证的 PMIC/时钟/provider 后端；当前核心不能驱动真实上电。
 
 ## 下一步与验收点
 
