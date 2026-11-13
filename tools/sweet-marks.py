@@ -196,6 +196,12 @@ NAMES = {
     459: 'wireless RC read intent: a=PA b=0',
     460: 'wireless RC read value: a=PA b=u32',
     461: 'wireless RC cleanup marker: a=0 b=0',
+    464: 'wireless PMIF AP entry: a=ABI b=mode',
+    465: 'wireless PMIF AP mappings: a=PMIF|MST mask b=0',
+    466: 'wireless PMIF AP read intent: a=PA b=0',
+    467: 'wireless PMIF AP read value: a=PA b=u32',
+    468: 'wireless PMIF AP result: a=valid mask b=reason',
+    469: 'wireless PMIF AP cleanup: a=unmapped mask b=0',
 }
 
 
@@ -208,6 +214,19 @@ DISP_FIELDS = ('stage reached', 'width<<16|height', 'stride', 'clk gate0',
 WIRELESS_CODES = frozenset(range(450, 457))
 WIRELESS_RC_CODES = frozenset(range(457, 462))
 WIRELESS_RC_PA = 0x1c00d004
+WIRELESS_PMIF_CODES = frozenset(range(464, 470))
+WIRELESS_PMIF_PAS = {
+    0x1c015000: 'PMIF_INIT_DONE',
+    0x1c015024: 'PMIF_INF_EN',
+    0x1c015150: 'PMIF_ARB_EN',
+    0x1c0153b8: 'PMIF_CMDISSUE_EN',
+    0x1c0158a8: 'PMIF_SWINF2_STA',
+    0x1c801004: 'MST_GRP_ID_EN',
+    0x1c801008: 'MST_OP_ST_STA',
+    0x1c801010: 'MST_REQ_EN',
+    0x1c8010fc: 'MST_DBG',
+    0x1c0159b0: 'MPU_ALL_RGN_EN',
+}
 WIRELESS_PAS = {
     0x1c001e04: 'PWR_CON',
     0x10001c9c: 'RX_PROTECT',
@@ -258,13 +277,13 @@ def decode_wireless(records):
     reports the C capture result; even a ``host-gates-open`` result is scoped
     to three AP registers and never implies firmware or radio readiness.
     """
-    wireless = [(index, code, a, b) for index, (code, _pad, a, b)
+    wireless = [(index, code, pad, a, b) for index, (code, pad, a, b)
                 in enumerate(records) if code in WIRELESS_CODES]
     if not wireless:
         return []
 
     lines = ['# wireless AP-only diagnostic (firmware=unprobed)']
-    entries = [(i, a, b) for i, code, a, b in wireless if code == 450]
+    entries = [(i, a, b) for i, code, _pad, a, b in wireless if code == 450]
     if len(entries) != 1 or wireless[0][1] != 450:
         lines.append('wireless diagnostic incomplete: missing, repeated or out-of-order entry; '
                      'ABI context unavailable, remaining fields left raw')
@@ -275,13 +294,17 @@ def decode_wireless(records):
                      'remaining fields left raw')
         return lines
     lines.append(f'wireless entry mark[{index}]: ABI 1, mode={mode}; entry does not establish completion')
-    codes = [code for _i, code, _a, _b in wireless]
+    codes = [code for _i, code, _pad, _a, _b in wireless]
     problems = []
+    if any(pad for _i, _code, pad, _a, _b in wireless):
+        problems.append('nonzero AP wireless record padding')
     results = []
     masks = []
     read_values = []
     read_intents = []
-    for index, code, a, b in wireless[1:]:
+    for index, code, pad, a, b in wireless[1:]:
+        if pad:
+            problems.append('nonzero AP wireless record padding')
         if code == 451:
             name = {1: 'unsupported-mode', 2: 'unsupported-board'}.get(a, f'unknown-reason-{a}')
             lines.append(f'wireless skipped mark[{index}]: {name}')
@@ -454,6 +477,96 @@ def decode_wireless_rc(records):
     return lines
 
 
+
+def decode_wireless_pmif(records):
+    """Validate only the passive AP snapshot ABI; never attest a PMIC read."""
+    observed = [(i, code, pad, a, b) for i, (code, pad, a, b)
+                in enumerate(records) if code in WIRELESS_PMIF_CODES]
+    if not observed:
+        return []
+    lines = ['# wireless PMIF AP raw snapshot (ownership/permission/PMIC=unverified)']
+    entries = [r for r in observed if r[1] == 464]
+    if len(entries) != 1 or observed[0][1] != 464:
+        return lines + ['wireless PMIF diagnostic incomplete/unverified: '
+                        'missing, repeated or out-of-order entry; remaining fields left raw']
+    first, _code, _pad, abi, mode = entries[0]
+    if abi != 1:
+        return lines + [f'wireless PMIF diagnostic incomplete/unverified: unsupported ABI {abi}; '
+                        'remaining fields left raw']
+    lines.append(f'wireless PMIF entry mark[{first}]: ABI 1, mode={mode}')
+    problems = []
+    if any(pad for _i, _code, pad, _a, _b in observed):
+        problems.append('nonzero PMIF record padding')
+    # This entry is reachable only after the original exact-board AP capture.
+    ap_lines = decode_wireless(records)
+    if not any(line.startswith('wireless read-only AP snapshot complete;') for line in ap_lines):
+        problems.append('complete preceding AP diagnostic is absent')
+    previous = [i for i, (code, _pad, _a, _b) in enumerate(records)
+                if code in WIRELESS_CODES or code in WIRELESS_RC_CODES]
+    if previous and first <= max(previous):
+        problems.append('PMIF markers must follow all AP/RC markers')
+    rc_records = [(i, code, pad, a, b) for i, (code, pad, a, b)
+                  in enumerate(records) if code in WIRELESS_RC_CODES]
+    if rc_records:
+        if rc_records[-1][1] != 461:
+            problems.append('preceding RC marker sequence has no terminal cleanup')
+        elif any('incomplete/unverified' in line for line in decode_wireless_rc(records)):
+            problems.append('preceding RC marker sequence is incomplete/unverified')
+
+    codes = [code for _i, code, _pad, _a, _b in observed]
+    maps, results, cleanups, intents, values = [], [], [], [], []
+    for i, code, _pad, a, b in observed[1:]:
+        if code == 465:
+            maps.append(a)
+            lines.append(f'wireless PMIF mappings mark[{i}]: mask=0x{a:x}')
+            if a not in (0, 1, 2, 3) or b:
+                problems.append('invalid mapping mask/reserved field')
+        elif code in (466, 467):
+            if a not in WIRELESS_PMIF_PAS:
+                problems.append('address outside passive AP allowlist')
+            name = WIRELESS_PMIF_PAS.get(a, 'unknown')
+            if code == 466:
+                intents.append(a)
+                lines.append(f'wireless PMIF read intent mark[{i}]: PA 0x{a:x} ({name})')
+                if b:
+                    problems.append('nonzero read-intent reserved field')
+            else:
+                values.append((a, b))
+                lines.append(f'wireless PMIF raw value mark[{i}]: PA 0x{a:x} ({name}) = 0x{b:08x}')
+                if not 0 <= b <= 0xffffffff:
+                    problems.append('read value exceeds u32')
+        elif code == 468:
+            results.append((a, b))
+            lines.append(f'wireless PMIF result mark[{i}]: valid=0x{a:x}, reason={b}')
+        elif code == 469:
+            cleanups.append((a, b))
+            lines.append(f'wireless PMIF cleanup mark[{i}]: unmapped=0x{a:x}')
+            if a not in (0, 1, 2, 3) or b:
+                problems.append('invalid cleanup mask/reserved field')
+    if mode not in (0, 1) and codes == [464, 468, 469] and results == [(0, 1)] and cleanups == [(0, 0)] and not problems:
+        return lines + ['wireless PMIF diagnostic skipped: unsupported mode; no AP access']
+    if mode != 1:
+        problems.append('disabled/unsupported mode cannot establish a snapshot')
+    if codes == [464, 465, 468, 469] and len(maps) == 1 and maps[0] in (0, 1, 2) and results == [(0, 2)] and cleanups == [(maps[0], 0)] and not problems:
+        return lines + ['wireless PMIF mapping failed; no register read performed']
+    expected = [464, 465] + [466, 467] * len(WIRELESS_PMIF_PAS) + [468, 469]
+    addresses = list(WIRELESS_PMIF_PAS)
+    if (codes == expected and maps == [3] and results == [(0x3ff, 0)] and
+            cleanups == [(3, 0)] and intents == addresses and
+            [a for a, _b in values] == addresses and not problems):
+        status = dict(values)[0x1c0158a8]
+        lines.append(f'wireless PMIF raw STA: fsm={(status >> 1) & 7}, '
+                     f'vendor err18={(status >> 18) & 1}; error attribution unverified')
+        lines.append('wireless PMIF AP snapshot complete; sequential raw values only; '
+                     'no PMIC command issued')
+        lines.append('PMIF snapshot does not establish ready/owned, target permission, '
+                     'PMIC data, voltage/frequency or WLAN/Bluetooth operation')
+        return lines
+    problems.append('incomplete, repeated or inconsistent ten-register sequence/result/cleanup')
+    return lines + ['wireless PMIF diagnostic incomplete/unverified: ' +
+                    '; '.join(dict.fromkeys(problems))]
+
+
 def pull(attempts: int = 45, pause: float = 2.0) -> bytes:
     adb = subprocess.run(['which', 'adb'], capture_output=True, text=True).stdout.strip()
     adb = adb or f'{__import__("os").path.expanduser("~")}/Library/Android/sdk/platform-tools/adb'
@@ -546,6 +659,7 @@ def decode(data: bytes) -> str:
                                  f'attributes=0x{attr:02x}' + (' (Normal-NC)' if attr == 0x44 else ''))
     lines.extend(decode_wireless(records))
     lines.extend(decode_wireless_rc(records))
+    lines.extend(decode_wireless_pmif(records))
     return '\n'.join(lines)
 
 

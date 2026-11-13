@@ -444,6 +444,37 @@ ACC/VLD_CLR，不能称作完全无写的 AP 快照；目前没有对手机执�
 原厂函数会操作 monitor 或清除违规记录，不能用于被动观察。未来可先做
 严格限定地址的 AP 原始快照，但它也不能生成 ready/owned 结论。
 
+## PMIF AP 被动快照候选（2606，未刷机）
+
+在旧 AP 三寄存器捕获、映射释放及 RC 读取流程结束后，新增默认关闭的
+`sweetpmifdiag=1`。它只为 PMIF/MPU 共用页 `0x1c014000+16KiB` 和
+master 页 `0x1c800000+16KiB` 建立映射；两页都成功后，按固定顺序读取十个
+32 位原始字：PMIF `0x1c015000/5024/5150/53b8/58a8`，master
+`0x1c801004/1008/1010/10fc`，以及 MPU `0x1c0159b0`。它不读
+MPU_CTRL，不调用 `sweet_spmi_init`，不访问 ACC/RDATA/VLD_CLR、IRQ、monitor，
+也不执行任何 PMIC 命令。读取后按逆序释放已成功建立的映射。
+
+新标记 ABI1 使用 464..469：入口、两页映射掩码、每个 PA 的 intent/value、
+十位有效掩码与原因、已释放页掩码。没有参数或参数为 0 时完全没有新标记；
+不支持模式只记录跳过；任一映射失败不读寄存器。快照只表示按顺序取得的原始
+AP 值，不能表示 ready、独占、MPU 许可、PMIC 选择、电压、时钟、固件或无线
+功能。STA 原始值可显示 FSM 和 vendor err18 位，但不建立错误归属。
+
+`tools/sweet-marks.py` 现在严格验证 PMIF 十地址、24 条顺序、padding、u32
+范围、映射/释放和前置 AP/RC 记录；AP 记录的保留 padding 与未结束 RC 序列
+都会使快照保持 incomplete。旧 450..461 语义不变。
+
+真实 C 包装测试与旧 AP/RC 测试共 27 项通过，标记解码测试与旧套件共 41 项
+通过；均使用 ASan/UBSan 或独立原始记录 fixture。新补丁 0223 只改快照
+wrapper，没有接入 PMIF 命令核心，也没有设备操作。
+
+离线 2606 候选已完成本机 CLT 构建和完整重打包：kernel
+`83483975f14071ccf0d62e8f796dc4467a063dcc84a316546db77b906b3705f7`，镜像
+`66394dfa3b6ba04620908679d5800533ebf52ee20edc5406f8622c209efe85b1`，
+大小 7,106,560 字节。启动参数包含 `sweetconn=1 sweetconnrc=1
+sweetpmifdiag=1`，根仍只读，未创建真实 PMIF/无线写入。镜像只作候选，
+尚未写入设备；完整 `boot_a` 恢复备份保持不变。
+
 ## 下一步与验收点
 
 1. 2603 已取得 AP 三寄存器值并确认 host gates blocked (`blockers=0x2f`)；

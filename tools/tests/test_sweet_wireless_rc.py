@@ -68,6 +68,8 @@ int test_printf(const char *format, ...)
 int PE_parse_boot_argn(const char *name, void *value, int bytes)
 {
     assert(bytes == (int)sizeof(unsigned));
+    if (strcmp(name, "sweetpmifdiag") == 0)
+        return 0;
     if (strcmp(name, "sweetconn") == 0) {
         model.arg_calls++;
         if (model.conn_present) memcpy(value, &model.conn_mode, sizeof(unsigned));

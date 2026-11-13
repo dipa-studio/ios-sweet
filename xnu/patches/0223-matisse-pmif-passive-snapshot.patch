@@ -1,0 +1,164 @@
+--- a/bsd/dev/sweet_wireless.c
++++ b/bsd/dev/sweet_wireless.c
+@@ -16,6 +16,18 @@
+ #define WIRELESS_SPM_PA 0x1c000000u
+ #define WIRELESS_RC_PAGE_PA 0x1c00c000u
+ #define WIRELESS_RC_CFG_PA 0x1c00d004u
++#define WIRELESS_PMIF_PAGE_PA 0x1c014000u
++#define WIRELESS_MST_PAGE_PA 0x1c800000u
++#define WIRELESS_PMIF_INIT_PA 0x1c015000u
++#define WIRELESS_PMIF_INF_PA 0x1c015024u
++#define WIRELESS_PMIF_ARB_PA 0x1c015150u
++#define WIRELESS_PMIF_CMDISSUE_PA 0x1c0153b8u
++#define WIRELESS_PMIF_STA_PA 0x1c0158a8u
++#define WIRELESS_MST_GRP_PA 0x1c801004u
++#define WIRELESS_MST_STA_PA 0x1c801008u
++#define WIRELESS_MST_REQ_PA 0x1c801010u
++#define WIRELESS_MST_DBG_PA 0x1c8010fcu
++#define WIRELESS_PMIF_MPU_RGN_PA 0x1c0159b0u
+ #define WIRELESS_VM_WIMG_IO 0x7u
+
+ /* Persist before the optional GPU/CSF report can exhaust the mark block.
+@@ -45,9 +57,29 @@
+ #define WIRELESS_RC_VALUE 460u
+ #define WIRELESS_RC_CLEANUP 461u
+
++/* Optional passive AP PMIF snapshot, ABI1, after AP cleanup and RC return.
++ * Entry(ABI,mode); mappings(PMIF-page bit0 | master-page bit1,0);
++ * ten ordered intent(PA,0)/value(PA,u32) pairs; result(valid10,reason);
++ * cleanup(page mask whose unmap calls returned,0). Reasons:0 raw complete,
++ * 1 unsupported mode/address,2 mapping failure. Default/zero emits nothing.
++ * These raw words do not establish clocks, ownership, target permission,
++ * PMIC data or radio readiness. No command, RDATA, clear or MPU_CTRL access.
++ */
++#define WIRELESS_PMIF_ENTRY 464u
++#define WIRELESS_PMIF_MAPS 465u
++#define WIRELESS_PMIF_READ 466u
++#define WIRELESS_PMIF_VALUE 467u
++#define WIRELESS_PMIF_RESULT 468u
++#define WIRELESS_PMIF_CLEANUP 469u
++
+ struct wireless_maps {
+     vm_offset_t ap;
+     vm_offset_t spm;
++};
++
++struct wireless_pmif_maps {
++    vm_offset_t pmif;
++    vm_offset_t mst;
+ };
+
+ static uint32_t
+@@ -86,6 +118,101 @@
+         ml_io_unmap(mapping, WIRELESS_IO_PAGE);
+     }
+     sweet_mark(WIRELESS_RC_CLEANUP, 0, 0);
++}
++
++static bool
++wireless_pmif_read32(const struct wireless_pmif_maps *maps, uint64_t physical,
++    uint32_t *value)
++{
++    vm_offset_t mapping;
++    uint64_t page, offset;
++
++    /* A second allowlist at the MMIO boundary, independent of iteration.
++     * The shared PMIF/MPU page is mapped once; only these exact words are read.
++     */
++    switch (physical) {
++    case WIRELESS_PMIF_INIT_PA:
++    case WIRELESS_PMIF_INF_PA:
++    case WIRELESS_PMIF_ARB_PA:
++    case WIRELESS_PMIF_CMDISSUE_PA:
++    case WIRELESS_PMIF_STA_PA:
++    case WIRELESS_PMIF_MPU_RGN_PA:
++        mapping = maps->pmif;
++        page = WIRELESS_PMIF_PAGE_PA;
++        break;
++    case WIRELESS_MST_GRP_PA:
++    case WIRELESS_MST_STA_PA:
++    case WIRELESS_MST_REQ_PA:
++    case WIRELESS_MST_DBG_PA:
++        mapping = maps->mst;
++        page = WIRELESS_MST_PAGE_PA;
++        break;
++    default:
++        return false;
++    }
++    offset = physical - page;
++    if (mapping == 0 || (offset & 3u) != 0 ||
++        offset > WIRELESS_IO_PAGE - sizeof(*value))
++        return false;
++    sweet_mark(WIRELESS_PMIF_READ, physical, 0);
++    *value = wireless_mmio_read32(mapping + (vm_offset_t)offset);
++    sweet_mark(WIRELESS_PMIF_VALUE, physical, *value);
++    return true;
++}
++
++static void
++wireless_pmif_snapshot(void)
++{
++    static const uint64_t addresses[] = {
++        WIRELESS_PMIF_INIT_PA, WIRELESS_PMIF_INF_PA, WIRELESS_PMIF_ARB_PA,
++        WIRELESS_PMIF_CMDISSUE_PA, WIRELESS_PMIF_STA_PA,
++        WIRELESS_MST_GRP_PA, WIRELESS_MST_STA_PA, WIRELESS_MST_REQ_PA,
++        WIRELESS_MST_DBG_PA, WIRELESS_PMIF_MPU_RGN_PA
++    };
++    struct wireless_pmif_maps maps = {0};
++    unsigned int mode = 0;
++    uint32_t valid = 0, reason = 0, unmapped = 0;
++
++    /* Caller has validated exact sweetconn=1 and matisse/MT6983, returned
++     * from both AP unmaps and the independent RC helper. No SPMI init here.
++     */
++    if (!PE_parse_boot_argn("sweetpmifdiag", &mode, sizeof(mode)) || mode == 0)
++        return;
++    sweet_mark(WIRELESS_PMIF_ENTRY, 1, mode);
++    if (mode != 1) {
++        sweet_mark(WIRELESS_PMIF_RESULT, 0, 1);
++        sweet_mark(WIRELESS_PMIF_CLEANUP, 0, 0);
++        return;
++    }
++    maps.pmif = ml_io_map_unmappable(WIRELESS_PMIF_PAGE_PA, WIRELESS_IO_PAGE,
++        WIRELESS_VM_WIMG_IO);
++    maps.mst = ml_io_map_unmappable(WIRELESS_MST_PAGE_PA, WIRELESS_IO_PAGE,
++        WIRELESS_VM_WIMG_IO);
++    sweet_mark(WIRELESS_PMIF_MAPS, (maps.pmif != 0 ? 1u : 0u) |
++        (maps.mst != 0 ? 2u : 0u), 0);
++    if (maps.pmif == 0 || maps.mst == 0) {
++        reason = 2;
++    } else {
++        unsigned int i;
++        for (i = 0; i < sizeof(addresses) / sizeof(addresses[0]); ++i) {
++            uint32_t value;
++            if (!wireless_pmif_read32(&maps, addresses[i], &value)) {
++                reason = 1;
++                break;
++            }
++            valid |= 1u << i;
++        }
++    }
++    sweet_mark(WIRELESS_PMIF_RESULT, valid, reason);
++    if (maps.mst != 0) {
++        ml_io_unmap(maps.mst, WIRELESS_IO_PAGE);
++        unmapped |= 2u;
++    }
++    if (maps.pmif != 0) {
++        ml_io_unmap(maps.pmif, WIRELESS_IO_PAGE);
++        unmapped |= 1u;
++    }
++    sweet_mark(WIRELESS_PMIF_CLEANUP, unmapped, 0);
+ }
+
+ static int
+@@ -190,7 +317,9 @@
+         ml_io_unmap(maps.ap, WIRELESS_IO_PAGE);
+     }
+     sweet_mark(WIRELESS_MARK_CLEANUP, 0, 0);
+-    if (maps.ap != 0 && maps.spm != 0)
++    if (maps.ap != 0 && maps.spm != 0) {
+         wireless_rc_snapshot();
++        wireless_pmif_snapshot();
++    }
+ }
+ #endif

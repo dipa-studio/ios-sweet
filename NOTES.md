@@ -425,6 +425,28 @@ PMIF transport milestone (offline; no device operation):
   no command/target access, to capture current register baseline. Full ready,
   ownership and error-attribution predicates still require board backend work.
 
+2606 passive PMIF AP snapshot candidate prepared offline (not flashed):
+- patch0223 / wrapper SHA d635d2d65781a8cb1d6f6fb4ecc74f8a838254a917a3c91a18954ebe4dcb830a
+  adds opt-in `sweetpmifdiag=1` after AP and RC cleanup. Two aligned16KiB pages,
+  ten fixed 32-bit reads, no command/ACC/RDATA/CLR/IRQ/monitor/MPU_CTRL/SPMI init;
+  all successful mappings released reverse order. ABI1 markers464..469; default/0
+  no markers, unsupported mode skip, partial map no reads. Raw values only.
+- Actual C snapshot tests 12 groups; old AP/RC + snapshot tests 27/27 ASan/UBSan.
+  Decoder old+new tests 41/41; fixed AP wireless padding and rejected unfinished
+  preceding RC before accepting PMIF output. No device operation.
+- Offline native CLT 2606 build exit0, kernel-pmif-core.development.sweet
+  16,824,848B SHA256 83483975f14071ccf0d62e8f796dc4467a063dcc84a316546db77b906b3705f7.
+  Repacked image `matisse-wireless2606.img` 7,106,560B SHA256
+  66394dfa3b6ba04620908679d5800533ebf52ee20edc5406f8622c209efe85b1;
+  payload 16,826,704B SHA325c1aa28944a29e0c189499014210485137433dee813962707541ee813304ca.
+  Cmdline sweettrial2606/sweetconnrc1/sweetpmifdiag1, rootro; build ID2606.
+  Baseline2603 repacked byte-exact; no CI run (fork Actions disabled/prior422),
+  no boot_a write, no PMIF command and no radio/firmware write. A future trial
+  needs a new exact-image approval and complete64MiB restore plan.
+- Candidate manifest `matisse-wireless2606.json` and logs remain ignored. It does
+  not prove PMIF ownership, permission, error attribution, PMIC state or wireless
+  readiness; current device remains Recovery with 2605 restore already complete.
+
 NEXT offline: establish actual PMIC selector/mode/enable/settling/ownership and
 clock26/52MHz/provider/security backend contracts (currentRCbit0=1 proven2605),
 then implement and test

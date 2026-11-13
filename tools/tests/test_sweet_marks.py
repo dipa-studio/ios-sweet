@@ -84,6 +84,16 @@ class MarksTests(unittest.TestCase):
         self.assertIn('wireless read-only AP snapshot complete', text)
         self.assertNotIn('host-gates-open', text)
 
+    def test_wireless_nonzero_record_padding_is_incomplete(self):
+        records = wireless_snapshot()
+        data = block(*records)
+        # The first wireless record is the entry; its reserved padding must
+        # be checked before any AP result is treated as complete.
+        struct.pack_into('<I', data, 16 + 4, 1)
+        text = marks.decode(data)
+        self.assertIn('nonzero AP wireless record padding', text)
+        self.assertNotIn('wireless read-only AP snapshot complete', text)
+
     def test_wireless_each_ap_blocker_is_recomputed_from_raw_values(self):
         # Fixed independent vectors: each required request/ack bit must be set;
         # reset must be released; isolation, clock-disable and protections clear.
