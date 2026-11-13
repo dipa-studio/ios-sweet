@@ -25,7 +25,7 @@ static struct {
  struct mt6983_bringup_io io;
  unsigned calls, fail, failed, kinds[10000], jump, regress, marks, late;
  unsigned phase, target, data, wdata, targets, reads, writes, conn, ip;
- unsigned bad_read, pmic_reads, stall, bad_status, noack, protect, detector;
+ unsigned bad_read, pmic_reads, stall, bad_status, noack, protect, detector, ignored;
  unsigned detector_tries, ack_reads, protection_writes, pwr_writes;
  uint64_t now;
  uint32_t pmic[8192], pwr, pins[3], prot[3];
@@ -53,7 +53,7 @@ static int model_read(void *ctx,uint64_t pa,uint32_t *out) {
   *out=m.prot[pa==0x10001c9c?0:pa==0x10001c5c?1:2];return 0;}
  assert(pa==0x18023000||pa==0x18011000);
  assert(m.ack_reads==2 && (m.pwr&31)==13 && m.protection_writes==4);
- assert(!m.prot[0]&&!m.prot[1]&&!m.prot[2]&&m.targets==3);
+ assert(!(m.prot[0]&1)&&!(m.prot[1]&0x1000)&&m.targets==3);
  ++m.conn;
  if(pa==0x18023000){assert(m.s->step==11);*out=m.detector_tries>m.detector?6:0;}
  else {assert(m.s->step==12&&m.s->clocks_observed);m.ip++;*out=0x02050100;}
@@ -84,7 +84,8 @@ static int model_write(void *ctx,uint64_t pa,uint32_t value) {
   static const unsigned v[]={0x100,1,0x1000,2};
   assert(m.protection_writes<4&&pa==a[m.protection_writes]&&value==v[m.protection_writes]);
   assert(m.ack_reads==2&&(m.pwr&31)==13);m.protection_writes++;
-  if(!m.protect)m.prot[pa==0x10001c98?0:pa==0x10001c58?1:2]&=~value;return 0;}
+  if(!m.protect&&!(m.ignored&&(value==2||value==0x100)))
+   m.prot[pa==0x10001c98?0:pa==0x10001c58?1:2]&=~value;return 0;}
  if(pa==0x10000158||pa==0x10000154||pa==0x1000000c){assert(m.protection_writes==4);return 0;}
  assert(pa==0x18023000&&(value&1)&&m.conn&&m.s->step==11);m.detector_tries++;return 0;
 }
@@ -120,6 +121,7 @@ static void timeouts(void){setup();assert(run()==1);unsigned count=m.calls,kinds
  setup();m.now=UINT64_MAX-999999;assert(run()==-4);sticky();
 }
 static void hardware(void){
+ setup();m.ignored=1;assert(run()==1&&m.ip&&m.prot[0]==2&&m.prot[2]==0x100);
  for(unsigned i=2;i<=7;++i){setup();m.bad_read=i;assert(run()==-8&&!m.targets&&!m.conn);sticky();}
  /* SWCID is raw metadata; no revision fabricated. */
  setup();m.bad_read=1;assert(run()==1);
@@ -151,7 +153,7 @@ int sweet_spmi_probe_reserve(void){if(claimed||claimfail)return -1;claimed=1;ret
 vm_offset_t ml_io_map_unmappable(vm_offset_t pa,vm_size_t size,unsigned flags){unsigned i;
  assert(size==0x4000&&flags==7&&claimed);
  for(i=0;i<9&&pa!=pages[i];++i){}assert(i<9);maps++;
- if(i>=7)assert(bringup_session.step>=11&&!m.prot[0]&&!m.prot[1]&&!m.prot[2]);
+ if(i>=7)assert(bringup_session.step>=11&&!(m.prot[0]&1)&&!(m.prot[1]&0x1000));
  if(mapfail&(1u<<i))return 0;live|=1u<<i;return pa+0x100000000ull;}
 void ml_io_unmap(vm_offset_t va,vm_size_t size){unsigned i;
  for(i=0;i<9&&va!=pages[i]+0x100000000ull;++i){}assert(i<9&&size==0x4000);
@@ -173,6 +175,7 @@ static void reset(void){setup();memset(&bringup_session,0,sizeof(bringup_session
 static void board_success(void){reset();SweetConninfraBringupStart();assert(m.s->result==1&&m.ip&&maps==9&&unmaps==9&&!live);
  assert(m.marks+50<=170);printf("board_marks=%u projected=%u\n",m.marks,m.marks+50);
  reset();m.detector=3;SweetConninfraBringupStart();assert(m.s->result==1&&m.marks+50<=170);
+ reset();m.ignored=1;SweetConninfraBringupStart();assert(m.s->result==1&&m.ip&&!live);
 }
 static void board_gates(void){for(unsigned i=0;i<10;++i){reset();args[i]=i<2?2:1;
  SweetConninfraBringupStart();assert(!maps&&!m.calls&&!m.writes);}

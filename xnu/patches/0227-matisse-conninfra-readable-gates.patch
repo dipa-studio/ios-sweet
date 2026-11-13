@@ -1,0 +1,18 @@
+--- a/bsd/dev/mt6983_conninfra_bringup.c
++++ b/bsd/dev/mt6983_conninfra_bringup.c
+@@ -195,9 +195,12 @@
+     if (step(s, 9) || write_record(s, 0x10000158, 15) ||
+         write_record(s, 0x10000154, 1) || write_record(s, 0x1000000c, 0x40000) ||
+         pause_us(s, 5000)) return s->result;
+-    /* Readback gates only after complete source order; never enter0x180... on failure. */
+-    if (step(s, 10) || poll(s, 0x10001c9c, 3, 0) ||
+-        poll(s, 0x10001c5c, 0x1000, 0) || poll(s, 0x10001c4c, 0x100, 0) ||
++    /* Vendor consys_check_conninfra_on_domain gates RX bit0 and TX bit12.
++     * genpd BUS_PROT_IGN explicitly skips clear ACKs: c9c bit1 remained set
++     * in trial2610 despite completed power ACKs. Record the other status,
++     * but do not invent an additional clear-ACK requirement. */
++    if (step(s, 10) || poll(s, 0x10001c9c, 1, 0) ||
++        poll(s, 0x10001c5c, 0x1000, 0) || sample(s, 0x10001c4c, &value) ||
+         poll(s, PWR, 0x1f, 13)) return s->result;
+     if (step(s, 11)) return s->result;
+     for (i = 0; i < 4; ++i) {

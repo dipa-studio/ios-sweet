@@ -1,5 +1,31 @@
 # iOS 16 on sweet (Redmi Note 10 Pro, SM7150) - working notes
-## ACTIVE WIRELESS2610 PREPARATION: COMMON-DOMAIN BRING-UP
+## ACTIVE WIRELESS2610 RESTORED; 2611 LOCAL BUILD IN PROGRESS
+
+2610 source64d0ed8/image1044ed76 trial runner exited0. Manualfastboot98.77s,
+complete64MiB boot_a restored. Separate Recovery adb exec-out read67108864B
+at2026-11-13T13:18:00.290617Z hostSHA matched backup
+c4b70dafb0b8a69ce59f6a246c7bab5412827c80306dde6113cc483b9ec707d8.
+Journalcomplete-restored-Recovery/pendingfalse. DeviceRecovery/Mesa2523retained.
+
+Fresh144marks/build0x2610, bringup95records contiguous12..106. Three fixed
+PMIC target writes completed and readbackmatched: SID4 1f2c=0b,1bcd=01,1d07=01;
+MON1bd1/1d0b changed00->03 (raw, not measured voltage); VCN13 selector04 retained.
+Raw SWCID at0x0b=63. Pinmux writes completed. Two genpd globalACK bit1 responses
+observed, PWR reachedc000000d. Four BUS_PROT_IGN clears and HCLK sequence ran.
+Stoppedresult-5/step10/address10001c9c after256polls: rawfe00fffe still hasbit1.
+No CONN mapping/read, detector/IP absent. LastPMIF8441, callbackerror0,
+reads348/writes48, all7APmapsreleased. Diagnostic-tail changed890bytes,
+allinfinal4KiB;consolebyte-identicalstale2523. Saved-file review25checksPASS,
+SHAaa36e781352b2df77234bea82ed0339c6de909daec419c1e77b08837095b9257.
+
+Source diagnosis: matched genpd clear_bus_protection returns immediately when
+BUS_PROT_IGN ignore_clr_ack=true. Vendor consys_check_conninfra_on_domain requires
+only c9c bit0=0 and c5c bit12=0, then fresh detector6/IP; our2610 extra bit1/bit8
+requirements were stricter than vendor. 2611 patch0227 corrects those two gates,
+records c4c raw, adds core+board tests with ignored bits remaining set, and is
+locally building. No2611 device write yet. Continue under standing authorization.
+
+## HISTORICAL WIRELESS2610 PREPARATION: COMMON-DOMAIN BRING-UP
 
 Continue under the user's standing authorization above/below for substantial
 local-build device testing. Device last independently restored after2609;
