@@ -184,6 +184,13 @@ NAMES = {
     191: 'ramp VRF18 done: a=reg<<32|idx b=0x524d5031',
     192: 'ramp VTP start: a=reg<<32|idx b=0x524d5030',
     193: 'ramp VTP done: a=reg<<32|idx b=0x524d5031',
+    450: 'wireless diagnostic entry: a=ABI b=mode',
+    451: 'wireless diagnostic skip: a=reason b=0',
+    452: 'wireless mappings: a=AP|SPM mask b=0',
+    453: 'wireless AP read intent: a=PA b=0',
+    454: 'wireless AP read value: a=PA b=u32',
+    455: 'wireless result: a=state|rc b=valid|blockers',
+    456: 'wireless cleanup marker: a=0 b=0',
 }
 
 
@@ -191,6 +198,164 @@ DISP_FIELDS = ('stage reached', 'width<<16|height', 'stride', 'clk gate0',
                'clk gate1', 'clk gate2', 'DSI mode', 'DSI PSCTRL',
                'DSI SIZE_CON', 'DSI VACT', 'DSI BUF_CON0', 'DSI INTSTA',
                'OVL_EN', 'OVL_L0_ADDR', 'OVL_L0_PITCH', 'fb phys')
+
+
+WIRELESS_CODES = frozenset(range(450, 457))
+WIRELESS_PAS = {
+    0x1c001e04: 'PWR_CON',
+    0x10001c9c: 'RX_PROTECT',
+    0x10001c5c: 'TX_PROTECT',
+}
+WIRELESS_STATES = {
+    0: 'invalid',
+    1: 'read-error',
+    2: 'host-gates-blocked',
+    3: 'host-gates-open',
+}
+
+
+def _s32(value):
+    """Render the low half of a marker's uint32 return code as signed."""
+    return value - (1 << 32) if value & 0x80000000 else value
+
+
+def _wireless_pa(value):
+    label = WIRELESS_PAS.get(value)
+    if label is None:
+        return f'PA 0x{value:x} (outside allowlist)'
+    return f'PA 0x{value:x} ({label})'
+
+
+def _wireless_blockers(pwr, rx, tx):
+    """Recompute the six AP blockers using mt6983_conninfra_capture's bits."""
+    blockers = 0
+    if pwr & 0xc000000c != 0xc000000c:
+        blockers |= 1
+    if not pwr & 1:
+        blockers |= 2
+    if pwr & 2:
+        blockers |= 4
+    if pwr & 0x10:
+        blockers |= 8
+    if rx & 1:
+        blockers |= 0x10
+    if tx & 0x1000:
+        blockers |= 0x20
+    return blockers
+
+
+def decode_wireless(records):
+    """Decode the read-only MT6983 AP wireless marker protocol.
+
+    Marker 450 is an entry point, not a completion record.  Only marker 455
+    reports the C capture result; even a ``host-gates-open`` result is scoped
+    to three AP registers and never implies firmware or radio readiness.
+    """
+    wireless = [(index, code, a, b) for index, (code, _pad, a, b)
+                in enumerate(records) if code in WIRELESS_CODES]
+    if not wireless:
+        return []
+
+    lines = ['# wireless AP-only diagnostic (firmware=unprobed)']
+    entries = [(i, a, b) for i, code, a, b in wireless if code == 450]
+    if len(entries) != 1 or wireless[0][1] != 450:
+        lines.append('wireless diagnostic incomplete: missing, repeated or out-of-order entry; '
+                     'ABI context unavailable, remaining fields left raw')
+        return lines
+    index, abi, mode = entries[0]
+    if abi != 1:
+        lines.append(f'wireless diagnostic incomplete: unsupported ABI {abi} (expected 1); '
+                     'remaining fields left raw')
+        return lines
+    lines.append(f'wireless entry mark[{index}]: ABI 1, mode={mode}; entry does not establish completion')
+    codes = [code for _i, code, _a, _b in wireless]
+    problems = []
+    results = []
+    masks = []
+    read_values = []
+    read_intents = []
+    for index, code, a, b in wireless[1:]:
+        if code == 451:
+            name = {1: 'unsupported-mode', 2: 'unsupported-board'}.get(a, f'unknown-reason-{a}')
+            lines.append(f'wireless skipped mark[{index}]: {name}')
+            if b or (a == 1 and mode == 1) or (a == 2 and mode != 1) or a not in (1, 2):
+                problems.append('inconsistent skip reason/reserved field')
+        elif code == 452:
+            names = '+'.join(name for bit, name in ((1, 'AP'), (2, 'SPM')) if a & bit) or 'none'
+            lines.append(f'wireless mappings mark[{index}]: {names}, mask=0x{a:x}')
+            masks.append(a)
+            if a & ~3 or b:
+                problems.append('invalid mapping mask/reserved field')
+        elif code in (453, 454):
+            if code == 453:
+                lines.append(f'wireless read intent mark[{index}]: {_wireless_pa(a)}')
+                read_intents.append(a)
+                if b:
+                    problems.append('nonzero read-intent reserved field')
+            else:
+                lines.append(f'wireless read value mark[{index}]: {_wireless_pa(a)} = 0x{b:08x}')
+                read_values.append((a, b))
+                if b > 0xffffffff:
+                    problems.append('read value exceeds u32')
+            if a not in WIRELESS_PAS:
+                problems.append('read address outside AP allowlist')
+        elif code == 455:
+            state, rc = a >> 32, _s32(a & 0xffffffff)
+            valid, blockers = b >> 32, b & 0xffffffff
+            name = WIRELESS_STATES.get(state, f'unknown-state-{state}')
+            lines.append(f'wireless reported result mark[{index}]: state={name} ({state}), '
+                         f'rc={rc}, valid=0x{valid:x}, blockers=0x{blockers:x}; firmware=unprobed')
+            results.append((state, rc, valid, blockers))
+            if state not in WIRELESS_STATES or valid & ~7 or blockers & ~0x3f:
+                problems.append('unknown state/valid/blocker bits')
+        elif code == 456:
+            lines.append(f'wireless cleanup mark[{index}]: observed')
+            if a or b:
+                problems.append('nonzero cleanup reserved fields')
+
+    if codes == [450, 451] and not problems:
+        lines.append('wireless diagnostic skipped; capture not performed; firmware=unprobed')
+        return lines
+    if mode != 1:
+        problems.append('unsupported mode cannot establish an AP capture')
+    if len(masks) == 1 and masks[0] != 3:
+        lines.append('wireless mapping failed; capture not performed; firmware=unprobed')
+        if codes != [450, 452, 456]:
+            problems.append('incomplete or inconsistent mapping-failure sequence')
+        elif not problems:
+            return lines
+    if not results:
+        problems.append('no result/completion marker')
+    elif len(results) != 1:
+        problems.append('repeated result markers')
+    if not codes or codes[-1] != 456:
+        problems.append('cleanup marker is absent or out of order')
+    expected = [450, 452, 453, 454, 453, 454, 453, 454, 455, 456]
+    if codes == expected and masks == [3] and len(results) == 1:
+        addresses = list(WIRELESS_PAS)
+        matching_addresses = (read_intents == addresses and
+                              [pa for pa, _value in read_values] == addresses)
+        if not matching_addresses:
+            problems.append('read intent/value addresses do not match the three-register sequence')
+        state, rc, valid, blockers = results[0]
+        if rc != 0 or valid != 7 or state not in (2, 3) or ((state == 3) != (blockers == 0)):
+            problems.append('inconsistent completed AP result')
+        if matching_addresses and all(value <= 0xffffffff for _pa, value in read_values):
+            recomputed = _wireless_blockers(*(value for _pa, value in read_values))
+            lines.append(f'wireless raw AP values recompute blockers=0x{recomputed:x}')
+            if recomputed != blockers:
+                problems.append(f'raw AP blockers=0x{recomputed:x} contradict reported blockers=0x{blockers:x}')
+        if not problems:
+            lines.append('wireless read-only AP snapshot complete; firmware=unprobed; '
+                         'CONN off-domain clocks and radios remain unverified')
+            return lines
+    elif results and results[0][0] == 1:
+        lines.append('wireless AP read failed; capture is partial; firmware=unprobed')
+        problems.append('read-error result does not establish a complete AP snapshot')
+    else:
+        problems.append('incomplete or inconsistent AP marker sequence')
+    lines.append('wireless diagnostic incomplete/unverified: ' + '; '.join(dict.fromkeys(problems)))
+    return lines
 
 
 def pull(attempts: int = 45, pause: float = 2.0) -> bytes:
@@ -283,6 +448,7 @@ def decode(data: bytes) -> str:
                     attr = par >> 56
                     lines.append(f'     {label}: PA page=0x{par & 0x0000fffffffff000:x}, '
                                  f'attributes=0x{attr:02x}' + (' (Normal-NC)' if attr == 0x44 else ''))
+    lines.extend(decode_wireless(records))
     return '\n'.join(lines)
 
 

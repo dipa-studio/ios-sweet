@@ -1,0 +1,118 @@
+--- a/bsd/dev/sweet_wireless.c
++++ b/bsd/dev/sweet_wireless.c
+@@ -8,12 +8,28 @@
+ 
+ extern vm_offset_t ml_io_map_unmappable(vm_offset_t, vm_size_t, unsigned int);
+ extern void ml_io_unmap(vm_offset_t, vm_size_t);
++extern void sweet_mark(uint32_t, uint64_t, uint64_t);
+ void SweetWirelessStart(void);
+ 
+ #define WIRELESS_IO_PAGE 0x4000u
+ #define WIRELESS_AP_PA 0x10000000u
+ #define WIRELESS_SPM_PA 0x1c000000u
+ #define WIRELESS_VM_WIMG_IO 0x7u
++
++/* Persist before the optional GPU/CSF report can exhaust the mark block.
++ * 450..456 are outside that report's 320..447 range. ABI 1:
++ * entry(version,mode), skip(reason,0), mappings(AP|SPM mask,0),
++ * read intent(PA,0), read value(PA,u32),
++ * result(state<<32|u32 rc,valid<<32|blockers), cleanup(0,0).
++ * A value is evidence of a completed read; an intent alone is not.
++ */
++#define WIRELESS_MARK_ENTRY 450u
++#define WIRELESS_MARK_SKIP 451u
++#define WIRELESS_MARK_MAPS 452u
++#define WIRELESS_MARK_READ 453u
++#define WIRELESS_MARK_VALUE 454u
++#define WIRELESS_MARK_RESULT 455u
++#define WIRELESS_MARK_CLEANUP 456u
+ 
+ struct wireless_maps {
+     vm_offset_t ap;
+@@ -46,7 +62,9 @@
+     default:
+         return -1;
+     }
++    sweet_mark(WIRELESS_MARK_READ, physical, 0);
+     *value = wireless_mmio_read32(address);
++    sweet_mark(WIRELESS_MARK_VALUE, physical, *value);
+     return 0;
+ }
+ 
+@@ -91,11 +109,15 @@
+     struct mt6983_conninfra_io io = { &maps, wireless_read32 };
+     int error;
+ 
+-    /* Called exactly once by the platform expert. Disabled unless requested. */
++    /* Called by successful UFS initialization, after mark99, outside its lock.
++     * The old platform-expert hook ran before persistent marks were usable.
++     */
+     if (!PE_parse_boot_argn("sweetconn", &mode, sizeof(mode)) || mode == 0) {
+         return;
+     }
++    sweet_mark(WIRELESS_MARK_ENTRY, 1, mode);
+     if (mode != 1 || !wireless_is_matisse()) {
++        sweet_mark(WIRELESS_MARK_SKIP, mode != 1 ? 1 : 2, 0);
+         printf("SWEET CONN: unsupported diagnostic mode/board\n");
+         return;
+     }
+@@ -103,10 +125,15 @@
+         WIRELESS_VM_WIMG_IO);
+     maps.spm = ml_io_map_unmappable(WIRELESS_SPM_PA, WIRELESS_IO_PAGE,
+         WIRELESS_VM_WIMG_IO);
++    sweet_mark(WIRELESS_MARK_MAPS, (maps.ap != 0 ? 1u : 0u) |
++        (maps.spm != 0 ? 2u : 0u), 0);
+     if (maps.ap == 0 || maps.spm == 0) {
+         printf("SWEET CONN: AP register mapping failed\n");
+     } else {
+         error = mt6983_conninfra_capture(&io, &report);
++        sweet_mark(WIRELESS_MARK_RESULT,
++            ((uint64_t)report.state << 32) | (uint32_t)error,
++            ((uint64_t)report.valid_mask << 32) | report.blockers);
+         printf("SWEET CONN: AP-only rc=%d state=%u valid=%x blockers=%x "
+             "pwr=%08x rx=%08x tx=%08x firmware=unprobed\n", error,
+             report.state, report.valid_mask, report.blockers,
+@@ -118,5 +145,6 @@
+     if (maps.ap != 0) {
+         ml_io_unmap(maps.ap, WIRELESS_IO_PAGE);
+     }
++    sweet_mark(WIRELESS_MARK_CLEANUP, 0, 0);
+ }
+ #endif
+--- a/iokit/Kernel/arm/SweetPlatformExpert.cpp
++++ b/iokit/Kernel/arm/SweetPlatformExpert.cpp
+@@ -10,7 +10,6 @@
+ #include <IOKit/IODeviceTreeSupport.h>
+ #include <IOKit/IOLib.h>
+ extern "C" void SweetGPUStart(IOService *provider);
+-extern "C" void SweetWirelessStart(void);
+ 
+ class SweetPlatformExpert : public IODTPlatformExpert {
+ 	OSDeclareDefaultStructors(SweetPlatformExpert);
+@@ -33,7 +32,6 @@
+ 	}
+ 	registerService();
+ 	SweetGPUStart(this);
+-	SweetWirelessStart();
+ 	IOLog("SWEET: platform expert registered\n");
+ 	return true;
+ }
+--- a/bsd/dev/sweet_ufs.c
++++ b/bsd/dev/sweet_ufs.c
+@@ -55,6 +55,7 @@
+ extern void sweet_keys_init(void);
+ extern void sweet_touch_init(void);
+ extern void sweet_usb_probe(void);
++extern void SweetWirelessStart(void);
+ 
+ #define REG_CAP         0x00
+ #define REG_IS          0x20
+@@ -1368,6 +1369,8 @@
+ 	 * unchanged boot path is indistinguishable from a stale record left by
+ 	 * the previous run. Bump SWEET_BUILD_ID with every flashed kernel. */
+ 	sweet_mark(99, SWEET_BUILD_ID, __LINE__);
++	/* Synchronous AP-only evidence, before optional GPU marks or userland. */
++	SweetWirelessStart();
+ 	sweet_gpu_report_marks();
+ 	/* The panel decision was made long before this point; replay it. */
+ 	for (uint32_t i = 0; i < 16; i++) {

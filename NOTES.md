@@ -23,7 +23,7 @@ Device is in Recovery. Mesa2522 b70d...801a is retained; old25f1 cannot assume
 its original2521 Mesa baseline. This approval is consumed; no later25f1/2601
 or rebuilt Mesa write is authorized. GPU analysis/results below.
 
-## WIRELESS PORT 2026-11-13: 2601 COMPLETE/RESTORED; AP VALUES UNOBSERVED
+## WIRELESS PORT 2026-11-13: 2603 PERSISTENT DIAGNOSTIC READY; 2601 RESTORED
 
 User requested WLAN and Bluetooth porting. Actual target is matisse/MT6983.
 Implemented shared AP-only CONNSYS gate capture (3 reads, no CONN mapping or
@@ -143,10 +143,52 @@ Early console is RAM-buffered, so late logger startup alone is not an explanatio
 No observed radio power/firmware or MMIO write, scan/join/pair still unimplemented.
 Local evidence independently reviewed; journal and raw artifacts stay ignored.
 
-NEXT offline: move AP-only diagnostic to after UFS mark channel readiness and
-persist entry/outcome/rawPWR/RX/TX/valid/blockers directly with sweet_mark;
-verify exact three reads, no radio writes, bounded markers and complete unmap.
-Build/review next exact candidate before requesting a separate hardware trial.
+Offline2603 implements the evidence fix; new patch0219:
+- Removes SweetWirelessStart from platform expert; sole call is now after UFS
+  geometry/ready/mark99 and unlock, BEFORE GPU marks/log/input threads/init.
+- Same gated2AP16KiB mappings/3allowlisted reads, no radio writes or CONN
+  mapping. Default0/no arg produces no marker/hardware access.
+- ABI1 markers450..456 avoid GPU320..447: entry/skip/mappingmask, each read
+  intent+value, result(state/rc/valid/blockers), then complete unmap/cleanup.
+  Normal10 records; partial-map failure3; unsupported2. UFS writes separate
+  reads, so not an atomic snapshot. Mark writes have no error return; a missing
+  later record cannot prove MMIO failure. Prior platform hook result unknown.
+- Decoder rejects malformed/incomplete sequences/unknownABI, and recomputes all
+  six blockers from raw values before declaring AP capture complete. No
+  firmware/off-domain/radio readiness inferred even when AP gates are open.
+-62/62 targeted tests pass, actualC ASan/UBSan; wrapper asserts exact interleaved
+  marker/MMIO/map/unmap sequence, blocked snapshots and all rejection paths.
+  Decoder18 tests include truncated/contradictory records and6blocker bits.
+  Patch0219 applies exactly, reconstructs canonical wrapper.11canonical C/H
+  files match isolated2603 build. Independent source/decoder review passed.
+- Full isolated nativeCLT make install exit0; no newCI run (fork Actions remains
+  unavailable, prior gh dispatchHTTP422). Only3 build sources differ from2602:
+  wrapper, UFS entry/buildID and platform removal; GPU/display baseline retained.
+- kernel2603.development.sweet16807976B SHA256
+  dc998535d4905288bb6655962f4027ada10deac5e18ec0fafd9c80926c696ea0.
+- matisse-wireless2603.img7106560B SHA256
+  9698970447d12baf3823f5f697958c630e7a6ad5d1b612f3ac367a5453811a98.
+  Frozen2317 bare shim reproduced exactly; loader length rebuilt. Cmdline is
+  identical2601 except sweettrial2603, rootro/GPU/inputoff/sweetconn1 retained.
+  No autorecovery: user must return with Power+VolumeDown after~30s.
+- Predicted full64MiB trial boot_a SHA256
+  3f207fa28d849fa9c678835f1011f974a6066054c2081f2aeefa3fd6fb96fa18.
+  Full restore backup67108864B SHA256
+  c4b70dafb0b8a69ce59f6a246c7bab5412827c80306dde6113cc483b9ec707d8.
+  wireless2603-run-once.py SHA256
+  348e978d380272940d3a83c6d2eaf916e4b8782fab00e3686fb3aeaccaebc768.
+- Read-only2603 preflight exit0: exact image/backup/livefullboot baseline match,
+  Recovery/matisse/slot_a/unmounteduserdata/geometry and sharedlock guard pass.
+  No2603 trial journal/partitionwrite/reboot; current Recovery restored state
+  remains.2601 approval does NOT authorize2603. Frozen2601/2602 preserved.
+- Artifacts under research/matisse/20261113-wireless/: kernel2603-manifest.json,
+  build2603-final.log, build2603-image.log, tests2603-final.log, preflight2603.log,
+  trial2603-manifest.json. Device dumps/firmware/IDs stay ignored.
+
+NEXT: after final independent image/runner/binary review, request specific2603
+approval for exact image96989704 temporary boot_a +existing userdata-tail writes,
+manual fastboot return/full64MiB restore/hash verification. Recheck fresh
+preflight/lock after approval, then run only that exact image. No approval yet.
 HOST_GATES_OPEN does NOT establish CONN off-domain clocks; vendor fresh clock
 detector+IP checks remain required. Conninfra power/clock/EMI, WFSYS WFDMA,
 BTIF/BGF hardware startup and iOS network/Bluetooth ABI remain unfinished.
