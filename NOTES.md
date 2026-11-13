@@ -1,4 +1,16 @@
 # iOS 16 on sweet (Redmi Note 10 Pro, SM7150) - working notes
+## SHARED DEVICE STATE 2026-11-13: 2603 COMPLETE; RECOVERY RESTORED
+
+Exact approved2603 trial completed; runner exit0, fastboot returned120.41s.
+Complete64MiB boot_a restored, journal complete-restored-Recovery,
+restore_pending=false. Independent full64MiB adb exec-out/host SHA256 read at
+2026-11-13T08:18:51.803106Z matched complete backup
+c4b70dafb0b8a69ce59f6a246c7bab5412827c80306dde6113cc483b9ec707d8.
+Device is in Recovery, Mesa2522 retained. Fresh2603 AP values captured:
+PWR0x12/RX0xfe00fffe/TX0xfbfc1080, blockers0x2f. No radio writes occurred.
+Exact2603 approval consumed; no next image or radio/firmware write authorized.
+Evidence: research/matisse/20261113-wireless/wireless2603-trial/conn-ap/.
+
 ## SHARED DEVICE STATE 2026-11-13: 2601 COMPLETE; RECOVERY RESTORED
 
 Exact approved2601 trial completed; runner exit0, fastboot returned139.18s.
@@ -23,7 +35,7 @@ Device is in Recovery. Mesa2522 b70d...801a is retained; old25f1 cannot assume
 its original2521 Mesa baseline. This approval is consumed; no later25f1/2601
 or rebuilt Mesa write is authorized. GPU analysis/results below.
 
-## WIRELESS PORT 2026-11-13: 2603 PERSISTENT DIAGNOSTIC READY; 2601 RESTORED
+## WIRELESS PORT 2026-11-13: 2603 COMPLETE/RESTORED; AP GATES BLOCKED
 
 User requested WLAN and Bluetooth porting. Actual target is matisse/MT6983.
 Implemented shared AP-only CONNSYS gate capture (3 reads, no CONN mapping or
@@ -143,6 +155,37 @@ Early console is RAM-buffered, so late logger startup alone is not an explanatio
 No observed radio power/firmware or MMIO write, scan/join/pair still unimplemented.
 Local evidence independently reviewed; journal and raw artifacts stay ignored.
 
+The separate exact2603 approval covered image96989704,
+temporary boot_a and existing userdata diagnostic-tail writes, manual
+Power+VolumeDown return, and complete64MiB restore/hash verification.
+Fresh preflight exit0; image write/readback matched composite
+3f207fa28d849fa9c678835f1011f974a6066054c2081f2aeefa3fd6fb96fa18.
+Runner exited0. Device reached fastboot at120.41s; raw full64MiB backup
+restore and Recovery reboot succeeded. Journal is complete-restored-Recovery,
+restore_pending=false. Independent read-only adb exec-out read at
+2026-11-13T08:18:51.803106Z read all67108864B as matisse/_a/Recovery uid0 and
+matched backup SHA256 c4b70dafb0b8a69ce59f6a246c7bab5412827c80306dde6113cc483b9ec707d8.
+2603 approval is consumed; no further image or radio write is authorized.
+
+2603 after-marks contain49 records, mark99 build0x2603. Wireless records
+450..456 are complete and ordered: entry ABI1/mode1; both mappings; all three
+intent/value pairs; result state2, rc0, valid7, blockers0x2f; cleanup after
+both unmaps. Raw values are PWR_CON=0x12, RX_PROTECT=0xfe00fffe,
+TX_PROTECT=0xfbfc1080. Power request bits2/3 and acknowledgement bits30/31
+are absent; reset bit0 absent, isolation bit1 asserted, clock-disable bit4
+asserted, RX protect clear, TX protect bit12 asserted; combined0x2f.
+This is a sequential AP snapshot during UFS initialization, not an atomic
+sample. It proves host-side AP gates are blocked at that point; it does not
+prove off-domain clocks, firmware state, WLAN/BT controller state, or iOS
+service readiness. No radio/firmware writes occurred.
+
+Console before/after remains byte-identical stale2522 (SWEETLOG total689941,
+flush137). Tail changed219bytes, all within the final marks block; after-tail
+and after-marks hashes match the saved artifacts. This confirms the new marks
+channel persisted despite the stale console. Evidence and serial-bearing
+journal remain ignored under research/matisse/20261113-wireless/; independent
+restoration report is saved there.
+
 Offline2603 implements the evidence fix; new patch0219:
 - Removes SweetWirelessStart from platform expert; sole call is now after UFS
   geometry/ready/mark99 and unlock, BEFORE GPU marks/log/input threads/init.
@@ -179,8 +222,8 @@ Offline2603 implements the evidence fix; new patch0219:
   348e978d380272940d3a83c6d2eaf916e4b8782fab00e3686fb3aeaccaebc768.
 - Read-only2603 preflight exit0: exact image/backup/livefullboot baseline match,
   Recovery/matisse/slot_a/unmounteduserdata/geometry and sharedlock guard pass.
-  No2603 trial journal/partitionwrite/reboot; current Recovery restored state
-  remains.2601 approval does NOT authorize2603. Frozen2601/2602 preserved.
+  This was the pre-trial state; the separately approved2603 completed/restored
+  as recorded above. Frozen2601/2602 preserved.
 - Code committed864dc9f. Final independent image/runner review PASS:
   independent-image-runner-review2603.json SHA256
   f809b118117fc7608c3c22d25b1ffc564273971e8a468e1e986e51f0af7d9ae6.
@@ -194,9 +237,11 @@ Offline2603 implements the evidence fix; new patch0219:
   build2603-final.log, build2603-image.log, tests2603-final.log, preflight2603.log,
   trial2603-manifest.json. Device dumps/firmware/IDs stay ignored.
 
-NEXT: request specific2603 approval for exact image96989704 temporary boot_a +existing userdata-tail writes,
-manual fastboot return/full64MiB restore/hash verification. Recheck fresh
-preflight/lock after approval, then run only that exact image. No approval yet.
+NEXT offline: audit actual production Conninfra power path, PMIC/clock-buffer,
+SPM/genpd control, protection sequencing and bounded error exits against pinned
+MT6983 sources. AP gates are currently blocked; do not access0x180.. or simply
+clear TX protection. Build and review the next concrete step before requesting
+any new device write. Current exact2603 trial is complete and restored.
 HOST_GATES_OPEN does NOT establish CONN off-domain clocks; vendor fresh clock
 detector+IP checks remain required. Conninfra power/clock/EMI, WFSYS WFDMA,
 BTIF/BGF hardware startup and iOS network/Bluetooth ABI remain unfinished.

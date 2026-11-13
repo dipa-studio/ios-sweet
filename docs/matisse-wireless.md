@@ -253,7 +253,7 @@ arm64 单文件编译和独立复核；共 43 项定向测试通过。
 这次日志缺失由下述 2603 离线改进处理；上电、固件、扫描、联网与
 配对仍未完成。
 
-## 2603 持久标记诊断（未试机）
+## 2603 持久标记诊断（已试机并恢复）
 
 代码提交 `864dc9f`。独立复核通过：本机重新打包逐字节复现镜像和
 payload；全部 10 个内核加载段、ADT、参数、完整备份和恢复脚本均
@@ -295,17 +295,20 @@ CLT `make install` 成功，全部 11 个无线规范文件与构建副本一致
 `dc998535d4905288bb6655962f4027ada10deac5e18ec0fafd9c80926c696ea0`。
 与 2601 相同冻结 2317 shim，启动参数仅 trial 改为 2603；根只读，
 GPU / 输入关闭，仍没有自动返回计时器。只读 preflight 成功，完整
-`boot_a` 仍匹配恢复备份。尚未授权或运行 2603；必须确认这次临时
-`boot_a` 和已有尾部诊断区写入，用户约 30 秒时按电源＋音量下，
-脚本再恢复并核对完整 64 MiB 备份。准确 runner / 分区哈希及复核
-记录在忽略目录的 `trial2603-manifest.json` 和 `NOTES.md`。
+`boot_a` 仍匹配恢复备份。2603 已按用户确认试机并恢复。设备在 120.41 秒返回 fastboot，脚本恢复
+完整 64 MiB `boot_a`，独立 Recovery 读取确认哈希为
+`c4b70dafb0b8a69ce59f6a246c7bab5412827c80306dde6113cc483b9ec707d8`，
+`restore_pending=false`。新标记记录了 PWR `0x12`、RX `0xfe00fffe`、
+TX `0xfbfc1080`，状态为 host gates blocked、阻塞位 `0x2f`。控制台
+仍是旧 2522；这不影响标记证据。准确 runner、分区哈希和独立复核记录
+在忽略目录的 `trial2603-manifest.json`、`independent-restoration.json`
+和 `independent-image-runner-review2603.json`。本次确认已消耗，后续
+上电或固件试验需要新的具体授权。
 
 ## 下一步与验收点
 
-1. 先完成持久标记诊断：在 UFS 通道就绪后取得 `sweetconn=1` 的三个
-   AP 值；冻结、构建、复核镜像和恢复方案后，按项目规则取得下一次
-   临时 boot_a 及诊断区写入的明确确认。2601 已完成并恢复，但没有
-   捕获 AP 值；旧控制台不能用于推断无线状态。
+1. 2603 已取得 AP 三寄存器值并确认 host gates blocked (`blockers=0x2f`)；
+   下一步只能在离线审计并取得新的具体授权后实现 Conninfra 上电。
 2. 移植 MT6983 Conninfra 供电、PMIC、时钟、复位、bus protect、
    EMI remap/MPU、RF SPI/校准和超时退出。每步核对原厂顺序；
    AP gate 与 off-domain 可读性分开验证。先证明版本寄存器和
