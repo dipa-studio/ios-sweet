@@ -1,4 +1,18 @@
 # iOS 16 on sweet (Redmi Note 10 Pro, SM7150) - working notes
+## SHARED DEVICE STATE: WIRELESS2605 COMPLETE/RESTORED; RC SELECTOR CAPTURED
+
+Current authorized2605 trial completed; runner exit0, manualfastboot97.8s.
+Full64MiB boot_a restored, complete-restored-Recovery/restore_pending=false.
+IndependentRecoveryexec-out at2026-11-13T09:32:47.173069Z read67108864B and
+hostSHA matchedc4b70dafb0b8a69ce59f6a246c7bab5412827c80306dde6113cc483b9ec707d8.
+Fresh54marks/build2605, all15wirelessrecords450..461 complete. APsame2603:
+PWR0x12/RX0xfe00fffe/TX0xfbfc1080/blockers0x2f. RC0x1c00d004=0x104014e5,
+bit0=1(source-backedRCbranch). Not26/52MHz/PMIC/firmware/radio proof. NoPMIF
+or radio writes; only existinguserdata diagnostictail marks changed. Mesa2523
+retained. DeviceRecovery. This trial authorization consumed; no further image,
+root installation, radio/PMIC/firmware write authorized by this completed trial.
+Evidenceignored wireless2605-trial/conn-ap/ andtrial2605-results.json.
+
 ## SHARED DEVICE STATE: GPU2523 COMPLETE/RESTORED; APP LOAD PATH BLOCKER FOUND
 
 Exact approved2523 install/trial completed, both runner exit0. Root169/169
@@ -50,7 +64,7 @@ Device is in Recovery. Mesa2522 b70d...801a is retained; old25f1 cannot assume
 its original2521 Mesa baseline. This approval is consumed; no later25f1/2601
 or rebuilt Mesa write is authorized. GPU analysis/results below.
 
-## WIRELESS PORT 2026-11-13: 2605 RC READY; POWER BACKEND MISSING
+## WIRELESS PORT 2026-11-13: 2605 RESTORED; CURRENT RC BRANCH CONFIRMED
 
 User requested WLAN and Bluetooth porting. Actual target is matisse/MT6983.
 Implemented shared AP-only CONNSYS gate capture (3 reads, no CONN mapping or
@@ -339,18 +353,31 @@ firmware power writes. Old2603 approval is not reused.
   Predicted fullboot_a7605cb99337c818199060bc5ac59b9d23bf96112f5d1b19b9fb71834a5abc98a;
   full64MiB backup/restorationc4b70daf...ec707d8, unchanged. Runnerholds shared
   lock and rechecksRecovery/slot/geometry/unmounteduserdata/baseline beforewrite.
-- Read-only preflight exit0; liveRecoveryboot_a matchedfullbackup. Image/runner
-  independent review pending. NO2605 trial/write yet at this preparation point.
-  Artifacts trial2605-manifest.json, kernel2605-manifest.json,
+- Read-only preflight exit0; liveRecoveryboot_a matchedfullbackup. Independent
+  image/runner/source/binary review PASS, fullrepack/10segments/ADT/loader exact:
+  independent2605-bluetooth-review.json SHA256
+  b3d77d299cc22301dc1275f798ff83022033c7533b695846e0fcb8e3224426a3.
+- Actualtrialrunner exit0; fastboot97.8s, fullwrittenpartition7605cb99 verified
+  beforeboot. Complete64MiB boot_a restore/hash, restore_pendingfalse. Root
+  independentRecoveryexecout67108864B at2026-11-13T09:32:47.173069Z matched
+  c4b70daf...ec707d8. LateststateRecovery/Mesa2523retained. Approvalconsumed.
+- Fresh54marks/build0x2605, complete15records450..461: APsame2603 PWR0x12,
+  RX0xfe00fffe/TX0xfbfc1080/valid7/state2/blockers0x2f; RC0x1c00d004 value
+  0x104014e5, bit0=1 currentRCbranch. All3mappingsreleased, cleanupobserved.
+  This is sequentialAPevidence only, not26/52MHz/rails/ownership/firmware proof.
+  Fulltail948changedbytes, confinedfinal4KiBmarks; before/afterconsole identical
+  stale2523. NoPMIF/radio/firmwarewrites. Decoder independentresultreview next.
+  Artifacts trial2605-{manifest,results}.json, kernel2605-manifest.json,
   build2605-{final,image}.log, preflight2605.log, tests2605-final.log ignored.
 
 NEXT offline: establish actual PMIC selector/mode/enable/settling/ownership and
-clock RC/LG+26/52MHz/provider/security backend contracts, then implement and test
+clock26/52MHz/provider/security backend contracts (currentRCbit0=1 proven2605),
+then implement and test
 board-specific adapters. Runtime-PM/genpd and fallback POS must remain distinct;
 current Recovery provider binding/binary and XNU ownership still unverified.
 AP gates are blocked; do not simply clear TX protection or access0x180...
 Any next hardware candidate needs concrete build/review, fresh build ID and
-separate user approval. Exact2603 trial complete/restored; no later image or
+separate user approval. Latest2605trial complete/restored; no further image or
 radio power/firmware write authorized. HOST_GATES_OPEN does NOT establish CONN
 off-domain clocks; vendor fresh clock detector+IP checks remain required.
 Real Conninfra power/clock/EMI, WFSYS WFDMA, BTIF/BGF hardware startup and iOS
