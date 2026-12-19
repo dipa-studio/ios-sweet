@@ -5,6 +5,29 @@
 `ios-sweet`，本次实机目标是 **matisse / MT6983**，不能按旧 SM7150
 或 MT6768 的寄存器、固件和传输协议启动。
 
+## 2611 实测：PMIF 空闲沉降中止，2612 补丁待重编
+
+2611（源码 `fea6b67`，patch0227）已实测并恢复完整 64 MiB `boot_a`（手动 fastboot
+83.25 s），独立 Recovery 读回 67,108,864 B 的 SHA256 与备份
+`c4b70dafb0b8a69ce59f6a246c7bab5412827c80306dde6113cc483b9ec707d8` 一致，
+保存结果复核 25/25 项通过（`review2611-results.json` SHA256
+`0744a051260ce0c9eb9c5b75af0d45111d88dd7339db49597bb507c52e446934`）。
+
+本次产生 80 条新标记（build `0x2611`，31 条 bring-up 标记），前 9 次只读成功
+（`1c001e04=0x12`、`1f34=0xde0001fd`、`1f38=0xde0001fc`、SID4 `0x0b=0x63`、
+`1bcd=0x0`、`1f2c=0xc`、`1bd1=0x0`、`1d07=0x0`、`1b3f=0x4`），随后在步骤 2
+以 `result=-7`（协议错）、`failed_address=0x1c0158a8`、`last_pmif_status=0x28441`
+提前中止，未执行任何 PMIC 目标写入，也未进入步骤 10/11 或映射 CONN 页面；
+全部 7 个 AP 映射正常释放。
+
+原因：`0x28441` 表明 PMIF FSM 已回到空闲态（`bits[3:1]=0`），但 `s_busy`（bit 17，
+`0x20000`）尚未完全回落，旧 `pmif_wait()` 把该过渡态当成协议错误立即退出。
+`0228-matisse-pmif-idle-settling.patch` 与 `xnu/wireless/mt6983_conninfra_bringup.c`
+改为在原有 256 次轮询与截止时间预算内继续等待 `healthy_idle()`，错误/禁用位
+仍立即中止。对应单元测试全部通过（含 settling=3 通过与 settling=256 超时用例）。
+因本机磁盘空间耗尽，2612 本地 CLT 构建中途中断，尚未产出 2612 内核/镜像，
+也未执行 2612 实机测试；清理本地空间后需重新编译 2612 并实测步骤 10/11。
+
 ## 2610 实测：电源域上电，2611 修正可读性检查
 
 2610 已实测并恢复完整 64 MiB `boot_a`，独立读回 SHA256 与备份一致。

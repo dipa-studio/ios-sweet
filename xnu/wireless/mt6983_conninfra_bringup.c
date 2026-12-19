@@ -84,7 +84,9 @@ static int pmif_wait(struct mt6983_bringup *s, int response)
         if (response && (s->last_status & 14) == 12) return 0;
         if (!response && (s->last_status & 14) == 0) {
             if (healthy_idle(s->last_status)) return 0;
-            return fail(s, MT6983_BRINGUP_PROTOCOL, 0, STA);
+            /* The FSM can reach idle before s_busy drops (2611:0x28441).
+             * Wait for the complete idle condition, without clearing again
+             * or issuing another command. Error/disable still stops above. */
         }
         if (pause_us(s, 2)) return s->result;
     }

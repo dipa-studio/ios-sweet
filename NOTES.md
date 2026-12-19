@@ -1,4 +1,64 @@
 # iOS 16 on sweet (Redmi Note 10 Pro, SM7150) - working notes
+## ACTIVE HANDOFF (2026-12-20): WIRELESS 2611 RESTORED; 2612 PATCH READY, BUILD INCOMPLETE
+
+Cross-subsystem summary (actual device: `matisse` / MT6983 / Mali-G710, iOS 16.7.16 `20H392`;
+device restored in Recovery, `boot_a` independently verified matching 64 MiB backup
+`backup/boot_a-before-2499-20261110.img` SHA256 `c4b70dafb0b8a69ce59f6a246c7bab5412827c80306dde6113cc483b9ec707d8`,
+`restore_pending=false`; `userdata` iOS root retains Mesa 2523 and registration tools):
+- **Display**: flicker fixed and hardware-verified (2518–2523) with `sweetfb_syncswap=1
+  sweetfb_vendor=1 sweetfb_hold_us=14500 sweetfb_lead=300` (native 60 Hz, 34-bit OVL,
+  contiguous IOSurface, in-use ownership). Remaining bottleneck: `present()` busy-polls
+  ~22 ms on the vsync workloop (`docs/matisse-cpu-performance.md`).
+- **GPU & UI**: SpringBoard renders via Mali-G710 CSF + Mesa Panfrost (2520 batched PTW,
+  2521 async CSF ring + deferred fence transfer, 2522 real Darwin completion fence &
+  reduced wait reads, 2523 deduplicated `SWEET_GPU_PING` + wait `-errno`/deadline fix).
+  Zero GPU failures across 2521/2522/2523. Open blockers: (1) "GPU 基准" icon missing
+  because `/sbin/launchd` `Bootstrap.Paths` excludes `/Library/LaunchDaemons`
+  (`docs/matisse-gpu-performance.md`); (2) intermittent ~1 min UI pause still needs
+  frozen-window stack sampling (`docs/matisse-ui-freeze.md`, prepared 25f1 not yet run);
+  (3) CPU Clutch scheduler uses single `pset 0` with `lsb_first` idle selection without
+  E/P capacity placement (`docs/matisse-cpu-performance.md`).
+- **Wireless (MT6983 Conninfra / SOC7 / MT6637)**:
+  - **Trial 2611 completed & restored**: source `fea6b67` (patch 0227), image
+    `f576cffd...e370b42`, runner exited 0, manual fastboot 83.25 s. Full 64 MiB `boot_a`
+    restored; separate Recovery `adb exec-out` read 67,108,864 B at
+    `2026-11-13T13:27:11.979240Z` matched backup `c4b70daf...ec707d8`. Saved-file review
+    25/25 checks PASS (`review2611-results.json` SHA256
+    `0744a051260ce0c9eb9c5b75af0d45111d88dd7339db49597bb507c52e446934`).
+    Fresh build `0x2611`, 80 marks (31 bring-up marks), `reads=38`, `writes=14`,
+    `pmic_target_writes=0`, `callback_error=0`, all 7 AP maps released (`unmapped_mask=127`),
+    `changed_tail_bytes=571` (console stale 2523). Initial reads succeeded (`1c001e04=0x12`,
+    `1f34=0xde0001fd`, `1f38=0xde0001fc`, SID4 `0x0b=0x63`, `1bcd=0x0`, `1f2c=0xc`,
+    `1bd1=0x0`, `1d07=0x0`, `1b3f=0x4`), then stopped at `result=-7` (`PROTOCOL`), `step=2`,
+    `failed_address=0x1c0158a8`, `last_pmif_status=0x28441` (no PMIC target write, no CONN
+    mapping, no clock detector or IP read).
+  - **2612 fix committed, build incomplete**: `0x28441` shows PMIF FSM reached idle
+    (`bits[3:1]==0`) before `s_busy` (bit 17, `0x20000`) finished clearing. Patch
+    `0228-matisse-pmif-idle-settling.patch` and `xnu/wireless/mt6983_conninfra_bringup.c`
+    keep polling within the existing 256-poll / deadline budget until `healthy_idle()`
+    (still stopping immediately on error/disable bits). `test_mt6983_conninfra_bringup.py`
+    adds settling=3 pass and settling=256 timeout cases; 73/73 wireless tests + 15/15
+    `test_sweet_wireless.py` + 15/15 `test_matisse_wireless_verify.py` PASS, and patch 0228
+    reconstructs canonical `mt6983_conninfra_bringup.c` byte-exact (SHA256
+    `c7bbc18f366b21cc0c5e07ffd887f77be2368d67c22fbc22ff00b185c351f9d8`).
+    Local CLT build `wireless2612` was interrupted mid-compile (host disk reached ~258 MiB
+    free; no 2612 kernel/image built, no CI run, no 2612 device trial).
+  - **Next concrete action**: after freeing local disk space, rebuild a clean 2612 kernel
+    (with `0228-matisse-pmif-idle-settling.patch`) and verify Conninfra step 10/11
+    (fresh clock detector + IP `0x02050100`); WLAN/BT firmware load, scanning, joining,
+    and pairing are NOT yet implemented.
+
+## HISTORICAL WIRELESS2611 PRE-TRIAL NOTE (COMPLETED/RESTORED ABOVE)
+
+Local CLT2611 makeinstall exited0, installed==linked, patch0227 and actualMOV/BL
+build0x2611 verified. Sourcefea6b67. Image7118848B SHAf576cffdb30c6e33c102173069625b9f747d1706ec2e0cb845aaebe90e370b42.
+Kernel16842880B SHAb8403cb43a03982af7da7a6b3b52097ecf0c92a3c49e75e33a9726dc1a3903fd.
+FullpartitionexpectedSHAfcdb98532663aee68ab6ed4b9715ee01ccaebfde48584e8e32c28409b549f55f.
+Read-only Recovery rail sysfs disabled/baseline1.8VVRFIO18/1.3VVCN13(selectorreports).
+Runnerwireless2611-run-once.py under same standing authorization, logtrial2611-run.log,
+journalwireless2611-trial/conn-ap/journal.json. Check journal before device action.
+Manualfastbootreturnafter30s; complete64MiBrestore+independentread next.
+
 ## ACTIVE WIRELESS2610 RESTORED; 2611 LOCAL BUILD IN PROGRESS
 
 2610 source64d0ed8/image1044ed76 trial runner exited0. Manualfastboot98.77s,
