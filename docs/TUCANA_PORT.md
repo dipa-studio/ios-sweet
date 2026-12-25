@@ -43,6 +43,8 @@ The Tucana DTS overlay is `arch/arm64/boot/dts/qcom/tucana-sdmmagpie-overlay.dts
 
 A machine-readable, explicitly provisional profile is maintained in `boards/tucana.json`. Unknown hardware constants remain `null`; do not fill them from Sweet or guess them.
 
+Run `python3 tools/validate-board.py` to check that the provisional profile remains internally consistent and that boot-critical unknowns have not been filled with guesses. This is a reconnaissance validator only; it intentionally does not generate an ADT or claim the board is bootable.
+
 ## Safe next sequence
 
 1. Connect the actual Tucana phone in Android with USB debugging enabled; collect read-only properties, live FDT, boot image and DTBO metadata, partition map and memory map.

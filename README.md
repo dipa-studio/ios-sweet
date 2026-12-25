@@ -6,6 +6,8 @@ This repository currently contains the upstream ios-sweet source baseline plus t
 
 Start with [the Tucana port status and hardware audit](docs/TUCANA_PORT.md), then read the active handoff at the top of [NOTES.md](NOTES.md). Do not flash or erase partitions using the inherited Sweet instructions.
 
+Validate the provisional board profile with `python3 tools/validate-board.py`.
+
 ## Upstream ios-sweet baseline documentation (not valid for Tucana yet)
 
 
