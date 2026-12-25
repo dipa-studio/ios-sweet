@@ -2,7 +2,7 @@
 
 **Target:** Xiaomi Mi Note 10 / Mi CC9 Pro family, codename `tucana`.
 **Baseline:** `ios-sweet` (Redmi Note 10 Pro, codename `sweet`).
-**Status:** live Android-side reconnaissance complete; no Tucana kernel or boot image has been built or tested.
+**Status:** a Tucana-specific AArch64 first-entry probe has been built and temporarily booted through ABL; Android returned without any partition writes. XNU itself has not yet been built or booted.
 
 ## Confirmed from public device trees
 
@@ -34,12 +34,12 @@ The Tucana DTS overlay is `arch/arm64/boot/dts/qcom/tucana-sdmmagpie-overlay.dts
 
 ## Current blockers / required evidence
 
-1. Live FDT property reads and `/proc/iomem` are permission-restricted in the current Android shell.
+1. The captured FDT is the running Android tree after DTBO merge; ABL pre-kernel clock/PHY state is still unverified.
 2. No stock boot image or DTBO has been pulled; no per-device backups exist.
-3. Exact retail model suffix and active DSI panel variant remain unknown.
+3. Exact retail model suffix and active DSI panel variant remain unknown; the framebuffer reservation is not a verified pixel buffer.
 4. Physical touch controller remains unconfirmed: Linux reports an active `fts` input node alongside Goodix-related virtual/platform devices.
-4. The XNU workflow currently hardcodes `MACHINE_CONFIG=SWEET`; machine config and platform matching must be made target-aware before a Tucana kernel build.
-5. The XNU patch series has many Sweet-named files and board-specific drivers. Preserve generic work; isolate or parameterize the hardware-specific pieces rather than blindly renaming every string.
+5. The XNU workflow currently defaults to `MACHINE_CONFIG=SWEET`; a TUCANA machine config and board identity path are still needed.
+6. The XNU patch series has many Sweet-named files and board-specific drivers. Reuse only the SM7150/Kryo/GIC/PSCI pieces that live evidence supports; gate display, touch, power and storage separately.
 
 A machine-readable, explicitly provisional profile is maintained in `boards/tucana.json`. Unknown hardware constants remain `null`; do not fill them from Sweet or guess them.
 
@@ -47,12 +47,12 @@ Run `python3 tools/validate-board.py` to check that the provisional profile rema
 
 ## Safe next sequence
 
-1. Connect the actual Tucana phone in Android with USB debugging enabled; collect read-only properties, live FDT, boot image and DTBO metadata, partition map and memory map.
-2. Back up critical calibration / identity partitions (persist, modemst1/2, fsg, fsc, plus boot-related partitions) and verify hashes. Keep all dumps outside git.
-3. Compare live FDT and bootloader handoff against the public DTS. Resolve memory, carve-outs, GIC, PSCI conduit, timer PPI, framebuffer, UFS, USB and touch controller.
-4. Create a Tucana board profile and parameterize the ADT generator / boot shim. Do not use guessed addresses.
-5. Build the first kernel with conservative single-core and framebuffer-only diagnostics. Test with temporary `fastboot boot`; do not flash partitions during bring-up.
-6. Add Tucana touch, keys, battery, display power and USB only after each controller and rail is verified.
+1. Live Android FDT, GIC, timer, PSCI, UFS, DWC3 and memory-bank topology are now captured in `boards/tucana-live-fdt.json`.
+2. The first AArch64 probe image is built by `tools/build-tucana-probe.sh`; it was accepted by ABL via temporary `fastboot boot` and Android returned. No partitions were read or written.
+3. Build a distinct TUCANA XNU machine config and Apple Device Tree using the live FDT facts; start single-core, with no framebuffer and no UFS root.
+4. Three upper-bank RAM locations passed a temporary save/write/readback/restore test. This is sampled access only, not exhaustive TZ/XPU validation.
+5. Bring up USB diagnostics using DWC3 only after verifying the ABL-to-kernel clock/PHY handoff.
+6. Add the physical touch controller, keys, battery, and display only after each controller and rail is verified.
 
 ## Reference sources
 
@@ -80,10 +80,51 @@ SpringBoard/backboardd are already part of the inherited iOS userland experiment
 ADB reconnected to `tucana` (`Mi Note 10`, Android 11, build `V13.0.2.0.RFDMIXM`). Read-only observations:
 
 - Android reports 5,702,060 KiB total RAM; 2,797,384 KiB available at capture time.
-- The exported FDT directory contains a reserved-memory node named `cont_splash_region@9c000000`. This is a **base-address lead only**: Android denies reads of the node's `reg`, flags, and other FDT properties. Its size, ownership, pixel format, stride, and bootloader handoff remain unknown.
+- The exported FDT directory contains `cont_splash_region@9c000000`. Shell access initially denied its properties, but root later read the full live FDT from `/sys/firmware/fdt`; the reservation is `0x9c000000` + `0x01700000`. Pixel format, stride and bootloader framebuffer ownership remain unknown.
 - `dumpsys display` reports an active Android display mode of 1440x2880 at approximately 60 Hz. This is not proof of native DSI panel timing or boot framebuffer geometry.
 - The DSI connector sysfs attributes and live FDT property contents are permission denied; `/proc/cmdline` is also denied. The active panel node therefore remains unidentified.
 - `fts` remains the active Linux touchscreen input, with ABS_MT maxima 1079x2339. This confirms Android's input interface, not yet the physical controller's binding details.
 - Battery was 64% while connected; no reboot or bootloader transition was attempted.
 
 No partitions were read or written. No boot image was generated or attempted. All observations are kept separate from verified boot constants.
+
+
+## Live FDT and first boot probe (2026-12-25)
+
+Root access made `/sys/firmware/fdt` readable from the running Android kernel. The 576,288-byte FDT was captured read-only, sanitized for local build use, and parsed by `tools/inspect-tucana-fdt.py`. The sanitized, identity-free summary is committed as `boards/tucana-live-fdt.json`; the raw and sanitized binary blobs remain under ignored `research/` and `shim/out/`.
+
+Verified from that live FDT:
+- Root model `TUCANA`, compatible `qcom,sdmmagpie-qrd` / `qcom,sdmmagpie`.
+- RAM banks: `0x80000000 + 0x80000000` and `0x100000000 + 0xfcc00000`.
+- GICv3 distributor `0x17a00000` and redistributor window `0x17a60000`.
+- Architected timer frequency 19.2 MHz; virtual timer is the third PPI tuple, INTID 19.
+- PSCI 1.0 conduit `smc`.
+- UFSHCI `0x01d84000`; DWC3 wrapper/core `0x0a600000`; QUSB2 PHY `0x088e2000`; active GENI UART candidate `0x0088c000`.
+- `cont_splash_region` reserves `0x9c000000` for `0x01700000` bytes, but a second overlapping display-ramdump reservation exists. Pixel format, stride, and actual framebuffer ownership remain unknown; no framebuffer writes are made.
+
+The live FDT is the Android runtime tree after DTBO merge, not a direct capture of ABL's pre-kernel clock/PHY state. The sanitized copy removes bootargs, Android initrd pointers, RNG/KASLR seeds, AVB metadata and serial identifiers.
+
+### First-entry probe result
+
+`tools/build-tucana-probe.sh` builds a 24 KiB ARM64 Linux Image and packages it as a 610,304-byte Android boot image v2. The probe handles EL1/EL2 entry, validates the FDT header, reads the architected counter, calls PSCI through SMC, waits five seconds, and invokes `PSCI_SYSTEM_RESET`. It does not touch display, UFS, GIC, DWC3, PHY, GPIO, partitions or flash.
+
+2026-12-25: battery 76%; `adb reboot bootloader`; `fastboot boot shim/out/tucana-probe/tucana-probe.img` returned `Sending OKAY` and `Booting OKAY`. ADB returned as `tucana` about 21 seconds later; Android reported `sys.boot_completed=1`, the expected Mi Note 10 fingerprint, and `/proc/uptime` 28.89 seconds. `ro.boot.bootreason` reported `bootloader`. Since the probe's only normal exit path is PSCI system reset, this is strong evidence that ABL entered the image and the probe reached its reset path. There is no serial/USB trace yet, so this is not a kernel/XNU boot. No partition was read or written.
+
+
+### High-memory access probe (2026-12-25)
+
+A second temporary boot image tested three addresses in the upper RAM bank: `0x100100000`, `0x180100000`, and `0x1fc900000` (below the ADT panic-log reservation). At each address it saved eight 64-bit words, wrote a pattern, read back, and restored the originals. The probe waits 10 seconds on success and 1 second on a trapped/mismatched access. ADB returned after 24 seconds; Android then reported `sys.boot_completed=1`, device `tucana`, uptime 25.02s. This matches the success path and confirms sampled highmem access. It is not an exhaustive memory test. No partition was accessed; original RAM words were restored before the reset.
+
+
+### GIC / virtual-timer experiment (2026-12-25 — inconclusive, do not rerun)
+
+A separate RAM-only GIC Group 1 / virtual-timer probe was accepted by ABL (`Sending OKAY`, `Booting OKAY`) but the phone did not re-enumerate as ADB or Fastboot for more than 100 seconds. Host USB logs show the Tucana disconnected and no subsequent USB device appeared. The probe did not read or write any partition. It may have stalled during GIC MMIO setup or interrupt delivery; the exact failure point is unknown. The experimental source is archived locally under ignored `research/tucana-gic-probe/` and is not part of the committed build. **Do not run it again.** A physical power-button reset is required before further device tests.
+
+
+### XNU patch and ADT preflight (2026-12-25)
+
+A clean xnu-8796.141.3 checkout accepted 84 patches in the workflow's ordered patch loop; six compatibility patches were skipped because their paths are absent or their changes are already upstream. 0082-tucana-machine-config.patch now applies cleanly after patches 0016 and 0059. It no longer attempts to modify getTargetName / getProductName, which patch 0059 removes. The platform expert is selected by the qcom,tucana IOKit match; the Apple userland identity is still D22AP / iPhone10,3 in the root ADT.
+
+The generated headless ADT was tightened to publish only the verified GIC under /arm-io; the template watchdog nub was removed. arm-io no longer advertises sweet-io compatibility. The missing D22AP /product subtree remains an explicit limitation because research/ipsw-x/d22ap.adt is not present.
+
+A separate GIC interrupt probe previously failed to re-enumerate over USB for more than 100 seconds and required physical power-button recovery. GIC non-secure Group 1 delivery is therefore still unresolved; do not repeat this probe until a reliable external recovery/serial channel is available.

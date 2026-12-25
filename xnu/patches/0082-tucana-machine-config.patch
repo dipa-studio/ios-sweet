@@ -1,0 +1,104 @@
+From: ios-tucana port
+Subject: [PATCH 0082] add a TUCANA machine config over verified SM7150 primitives
+
+TUCANA is a separate build target. It deliberately reuses the existing
+SM7150/Kryo-470/GICv3/architected-timer implementation behind the legacy
+SWEET compile-time feature macro, because the live Tucana FDT confirms the
+same CPU family, GIC windows, timer frequency and virtual-timer PPI.
+
+This does NOT enable Sweet's display, touch, PMIC or UFS nodes by itself.
+Those services must remain absent from the Tucana ADT until independently
+validated. The IOKit platform-expert match is qcom,tucana; the Apple userland
+identity remains D22AP / iPhone10,3 in the ADT root compatible and model fields.
+
+diff --git a/makedefs/MakeInc.def b/makedefs/MakeInc.def
+--- a/makedefs/MakeInc.def
++++ b/makedefs/MakeInc.def
+@@ -32,6 +32,6 @@ else ifneq ($(findstring _host,$(RC_ProjectName)),)
+ SUPPORTED_ARM64_MACHINE_CONFIGS = NONE
+ else
+-SUPPORTED_ARM64_MACHINE_CONFIGS = BCM2837 T6000 T8101 T8103 VMAPPLE SWEET
++SUPPORTED_ARM64_MACHINE_CONFIGS = BCM2837 T6000 T8101 T8103 VMAPPLE SWEET TUCANA
+ 
+ endif
+ 
+@@ -64,6 +64,7 @@ MACHINE_FLAGS_ARM64_T8103 = -DARM64_BOARD_CONFIG_T8103                  -mcpu=ap
+ MACHINE_FLAGS_ARM64_VMAPPLE = -DARM64_BOARD_CONFIG_VMAPPLE              -march=armv8.5a
+ MACHINE_FLAGS_ARM64_BCM2837 = -DARM64_BOARD_CONFIG_BCM2837
+ MACHINE_FLAGS_ARM64_SWEET = -DARM64_BOARD_CONFIG_SWEET                -march=armv8.2-a+crypto
++MACHINE_FLAGS_ARM64_TUCANA = -DARM64_BOARD_CONFIG_TUCANA -DARM64_BOARD_CONFIG_SWEET -march=armv8.2-a+crypto
+ 
+ 
+ #
+@@ -263,8 +264,10 @@ export ARCH_STRING_FOR_CURRENT_MACHINE_CONFIG := $(shell echo $(CURRENT_ARCH_CONFIG) | tr A-Z a-z)
+ ifneq ($(filter arm64,$(ARCH_STRING_FOR_CURRENT_MACHINE_CONFIG)),)
+ # sweet's Cortex-A76/A55 have no pointer authentication: stay plain arm64
+ ifneq ($(CURRENT_MACHINE_CONFIG),SWEET)
++ifneq ($(CURRENT_MACHINE_CONFIG),TUCANA)
+ export ARCH_STRING_FOR_CURRENT_MACHINE_CONFIG := arm64e
+ endif
++endif
+ endif
+ 
+ endif
+diff --git a/pexpert/pexpert/arm64/board_config.h b/pexpert/pexpert/arm64/board_config.h
+--- a/pexpert/pexpert/arm64/board_config.h
++++ b/pexpert/pexpert/arm64/board_config.h
+@@ -108,5 +108,9 @@
+ 
+ #endif  /* ARM64_BOARD_CONFIG_SWEET */
+ 
++#ifdef ARM64_BOARD_CONFIG_TUCANA
++#include <pexpert/arm64/TUCANA.h>
++#endif  /* ARM64_BOARD_CONFIG_TUCANA */
++
+ #ifdef ARM64_BOARD_CONFIG_VMAPPLE
+ #include <pexpert/arm64/VMAPPLE.h>
+ 
+diff --git a/pexpert/pexpert/arm64/Makefile b/pexpert/pexpert/arm64/Makefile
+--- a/pexpert/pexpert/arm64/Makefile
++++ b/pexpert/pexpert/arm64/Makefile
+@@ -18,6 +18,7 @@ PRIVATE_KERNELFILES = \
+ 	VMAPPLE.h \
+ 	BCM2837.h \
+-	SWEET.h
++	SWEET.h \
++	TUCANA.h
+ 
+ 
+ # Headers installed into System.framework/PrivateHeaders (userspace internal SDK only).
+diff --git a/pexpert/pexpert/arm64/TUCANA.h b/pexpert/pexpert/arm64/TUCANA.h
+new file mode 100644
+--- /dev/null
++++ b/pexpert/pexpert/arm64/TUCANA.h
+@@ -0,0 +1,15 @@
++/*
++ * Xiaomi Mi Note 10 / Mi CC9 Pro family (tucana), Qualcomm SM7150.
++ *
++ * The shared low-level CPU/GIC/timer implementation is supplied by SWEET.h:
++ * the live Tucana FDT confirms Kryo 470, GICv3, 19.2 MHz CNTFRQ and virtual
++ * timer PPI INTID 19. TUCANA is still a distinct board identity; do not infer
++ * Sweet's display, touch, PMIC, UFS handoff or USB clock state from this file.
++ */
++#ifndef _PEXPERT_ARM64_TUCANA_H
++#define _PEXPERT_ARM64_TUCANA_H
++
++#define TUCANA                    1
++#define TUCANA_VTIMER_INTID       19
++
++#endif /* _PEXPERT_ARM64_TUCANA_H */
+diff --git a/iokit/KernelConfigTables.cpp b/iokit/KernelConfigTables.cpp
+--- a/iokit/KernelConfigTables.cpp
++++ b/iokit/KernelConfigTables.cpp
+@@ -38,7 +38,11 @@
+     "   {"
+     "     'IOClass'         = SweetPlatformExpert;"
+     "     'IOProviderClass' = IOPlatformExpertDevice;"
++#if defined(ARM64_BOARD_CONFIG_TUCANA)
++    "     'IONameMatch'     = 'qcom,tucana';"
++#else
+     "     'IONameMatch'     = 'xiaomi,sweet';"
++#endif
+     "     'IOProbeScore'    = 10000:32;"
+     "   },"
+     "   {"

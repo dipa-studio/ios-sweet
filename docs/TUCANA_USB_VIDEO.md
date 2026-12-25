@@ -22,9 +22,7 @@ must not be enabled in a Tucana build.
 
 ## Tucana USB hardware research (reference only)
 
-A public downstream FDT blob for Tucana was retrieved from
-[sm7150-mainline/downstream-fdt](https://github.com/sm7150-mainline/downstream-fdt/blob/main/fdt-tucana)
-and parsed locally. It describes:
+The current Android runtime FDT was captured read-only from `/sys/firmware/fdt` after the active DTBO merge and parsed locally. It confirms the controller topology below. A public downstream FDT blob remains a reference only. The runtime tree describes:
 
 - Qualcomm DWC3 wrapper: `qcom,dwc-usb3-msm` at `0x0a600000`, size `0x100000`.
 - DWC3 core: `snps,dwc3` at `0x0a600000`, size `0xcd00`, `dr_mode=otg`, `maximum-speed=high-speed`.
@@ -35,8 +33,7 @@ and parsed locally. It describes:
 This makes a USB2 high-speed CDC-ECM design the sensible first candidate;
 it does **not** establish that this is the exact active DTB/DTBO on the phone,
 that the controller is in device mode at XNU handoff, or that any clocks/PHY
-rails remain enabled. The base addresses remain in `reference_candidates`,
-not `platform_constants`; do not map or write these registers yet. The
+rails remain enabled. The live-FDT addresses are recorded in `platform_constants` with an explicit caveat: the running Android tree confirms topology, not the pre-kernel ABL clock/PHY state. Do not access DWC3/PHY registers until that handoff state is verified. The
 reference FDT's bootargs contain DTB/DTBO indices 14/10. The current phone
 reports `ro.boot.dtb_idx=12` and `ro.boot.dtbo_idx=3`, so this public blob is
 not the exact active DTB/DTBO variant. A read-only live `getprop` check does

@@ -2,26 +2,23 @@
 """Validate a provisional ios-tucana board profile without inventing hardware data.
 
 This is deliberately a fail-closed reconnaissance check, not an ADT generator.
-Unknown boot-critical values must remain null until verified on the target.
+Runtime-FDT facts may be populated; unverified display and handoff values stay null.
 """
 import json
 import sys
 from pathlib import Path
 
 REQUIRED_NULL_PLATFORM_FIELDS = (
-    "dram_map",
-    "reserved_memory",
-    "gicd_base",
-    "gicr_base",
-    "timer_frequency_hz",
-    "virtual_timer_intid",
-    "ufs_register_base",
     "splash_framebuffer_base",
 )
-REQUIRED_SAFETY_FLAGS = (
+REQUIRED_LIVE_PLATFORM_FIELDS = (
+    "dram_map", "reserved_memory", "gicd_base", "gicr_base",
+    "timer_frequency_hz", "virtual_timer_intid", "ufs_register_base",
+    "usb_controller_base", "usb2_phy_base", "geni_uart_base",
+)
+REQUIRED_FALSE_SAFETY_FLAGS = (
     "partition_writes_performed",
     "partition_dumps_performed",
-    "fastboot_experiments_performed",
 )
 EXPECTED_BOARD = "tucana"
 
@@ -70,6 +67,29 @@ def validate(path):
         errors.append("physical touch controller is unverified; keep it null")
 
     constants = profile.get("platform_constants", {})
+    live = profile.get("live_fdt_observations", {})
+    if "live /sys/firmware/fdt" not in constants.get("source", ""):
+        errors.append("platform constants must cite the live Android FDT source")
+    if not live.get("sanitized_fdt_sha256") or not live.get("caveat"):
+        errors.append("live_fdt_observations must include a sanitized FDT hash and handoff caveat")
+    for key in REQUIRED_LIVE_PLATFORM_FIELDS:
+        if key not in constants or constants[key] is None:
+            errors.append(f"platform_constants.{key} must come from the captured live FDT")
+    if constants.get("gicd_base") != 0x17A00000 or constants.get("gicr_base") != 0x17A60000:
+        errors.append("GIC windows do not match the captured Tucana FDT")
+    if constants.get("timer_frequency_hz") != 19200000 or constants.get("virtual_timer_intid") != 19:
+        errors.append("architected timer values do not match the captured Tucana FDT")
+    if constants.get("ufs_register_base") != 0x01D84000:
+        errors.append("UFSHCI base does not match the captured Tucana FDT")
+    banks = live.get("memory_banks", [])
+    points = constants.get("highmem_access_tested_points", [])
+    if len(banks) < 2 or len(points) != 3:
+        errors.append("three sampled highmem addresses and the upper FDT RAM bank are required")
+    else:
+        upper = banks[1]
+        lo, hi = upper["base"], upper["base"] + upper["size"]
+        if any(not isinstance(point, int) or point < lo or point >= hi for point in points):
+            errors.append("highmem probe points must lie inside the live-FDT upper RAM bank")
     for key in REQUIRED_NULL_PLATFORM_FIELDS:
         if key not in constants:
             errors.append(f"platform_constants.{key} is missing")
@@ -77,9 +97,22 @@ def validate(path):
             errors.append(f"platform_constants.{key} is unverified; keep it null")
 
     safety = profile.get("safety", {})
-    for key in REQUIRED_SAFETY_FLAGS:
+    for key in REQUIRED_FALSE_SAFETY_FLAGS:
         if safety.get(key) is not False:
-            errors.append(f"safety.{key} must remain false until an explicitly recorded action")
+            errors.append(f"safety.{key} must remain false")
+    boot_test = safety.get("fastboot_boot_test", {})
+    if safety.get("fastboot_experiments_performed") is not True:
+        errors.append("fastboot_experiments_performed must reflect the recorded temporary boot test")
+    if (boot_test.get("temporary_ram_only") is not True
+            or boot_test.get("partition_writes") is not False
+            or boot_test.get("partition_reads") is not False):
+        errors.append("fastboot test must be recorded as temporary RAM-only with no partition access")
+    mem_test = safety.get("highmem_access_test", {})
+    if (mem_test.get("result") != "pass" or mem_test.get("temporary_ram_only") is not True
+            or mem_test.get("restored_original_words") is not True
+            or mem_test.get("partition_reads") is not False
+            or mem_test.get("partition_writes") is not False):
+        errors.append("highmem access test must be recorded as temporary, restored and partition-free")
     if safety.get("android_preservation_required") is not True:
         errors.append("Android preservation must remain required")
 
@@ -89,8 +122,10 @@ def validate(path):
         return False
 
     print(f"OK: {path} is a valid provisional {EXPECTED_BOARD} reconnaissance profile")
-    print("OK: all boot-critical unknowns remain null; no destructive actions are recorded")
-    print("NOTE: this profile is NOT sufficient to generate an ADT or boot image")
+    print("OK: GIC, timer, RAM, UFS and USB topology are grounded in the live Android FDT")
+    print("OK: three highmem samples passed; framebuffer address/stride remain unknown")
+    print("OK: no partition reads or writes were performed")
+    print("NOTE: live Linux FDT does not prove ABL clock/PHY state or framebuffer handoff")
     return True
 
 
