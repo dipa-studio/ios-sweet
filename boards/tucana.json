@@ -197,5 +197,14 @@
     "Android denies reads of DRM DSI connector status/modes and panel_info sysfs properties.",
     "/proc/cmdline and /proc/iomem are not readable to the shell user.",
     "dumpsys display reports 1440x2880 at 60Hz, but this is not a native DSI panel identification."
-  ]
+  ],
+  "usb_observations": {
+    "boot_controller_alias_observed": "a600000.dwc3",
+    "sys_usb_config_observed": "adb",
+    "sys_usb_state_observed": "adb",
+    "dtb_idx_observed": 12,
+    "dtbo_idx_observed": 3,
+    "source": "read-only adb shell getprop on the current Android boot, 2026-12-25",
+    "note": "Controller alias matches the public DWC3 node naming, but the live DTB/DTBO indices (12/3) differ from the public reference blob (14/10). Controller registers, clock/PHY state and XNU handoff remain unknown."
+  }
 }

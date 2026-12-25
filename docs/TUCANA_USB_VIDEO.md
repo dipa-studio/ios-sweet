@@ -26,19 +26,23 @@ A public downstream FDT blob for Tucana was retrieved from
 [sm7150-mainline/downstream-fdt](https://github.com/sm7150-mainline/downstream-fdt/blob/main/fdt-tucana)
 and parsed locally. It describes:
 
-- Qualcomm DWC3 wrapper: \`qcom,dwc-usb3-msm\` at \`0x0a600000\`, size \`0x100000\`.
-- DWC3 core: \`snps,dwc3\` at \`0x0a600000\`, size \`0xcd00\`, \`dr_mode=otg\`, \`maximum-speed=high-speed\`.
-- USB2 PHY: \`qcom,qusb2phy-v2\` at \`0x088e2000\`.
-- SuperSpeed PHY: \`qcom,usb-ssphy-qmp-dp-combo\` at \`0x088e8000\`, marked disabled in that reference FDT.
-- Wrapper clock names: \`core_clk\`, \`iface_clk\`, \`bus_aggr_clk\`, \`utmi_clk\`, \`sleep_clk\`, \`xo\`.
+- Qualcomm DWC3 wrapper: `qcom,dwc-usb3-msm` at `0x0a600000`, size `0x100000`.
+- DWC3 core: `snps,dwc3` at `0x0a600000`, size `0xcd00`, `dr_mode=otg`, `maximum-speed=high-speed`.
+- USB2 PHY: `qcom,qusb2phy-v2` at `0x088e2000`.
+- SuperSpeed PHY: `qcom,usb-ssphy-qmp-dp-combo` at `0x088e8000`, marked disabled in that reference FDT.
+- Wrapper clock names: `core_clk`, `iface_clk`, `bus_aggr_clk`, `utmi_clk`, `sleep_clk`, `xo`.
 
 This makes a USB2 high-speed CDC-ECM design the sensible first candidate;
 it does **not** establish that this is the exact active DTB/DTBO on the phone,
 that the controller is in device mode at XNU handoff, or that any clocks/PHY
-rails remain enabled. The base addresses remain in \`reference_candidates\`,
-not \`platform_constants\`; do not map or write these registers yet. The
-reference FDT's bootargs contain DTB/DTBO indices 14/10, but those indices
-are not yet confirmed against the current runtime.
+rails remain enabled. The base addresses remain in `reference_candidates`,
+not `platform_constants`; do not map or write these registers yet. The
+reference FDT's bootargs contain DTB/DTBO indices 14/10. The current phone
+reports `ro.boot.dtb_idx=12` and `ro.boot.dtbo_idx=3`, so this public blob is
+not the exact active DTB/DTBO variant. A read-only live `getprop` check does
+confirm `ro.boot.usbcontroller=a600000.dwc3`; `sys.usb.config` and
+`sys.usb.state` are both `adb`. This confirms the controller alias, not its
+clock/PHY state or bootloader-to-XNU handoff state.
 
 ## Host-side implementation
 
