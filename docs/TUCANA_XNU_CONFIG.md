@@ -36,8 +36,8 @@ The generator warns if `research/ipsw-x/d22ap.adt` is absent. Without that Apple
 
 ## Remaining work before an XNU boot
 
-1. Do not retry GIC interrupt tests until there is a reliable external recovery/serial path. The failed probe is documented in `boards/tucana.json`.
-2. Obtain a real xnu-8796 kernel artifact from the macOS 14 workflow. The Linux workstation lacks Xcode, `xcrun` and the macOS KDK needed for the complete XNU build.
+1. Do not retry GIC interrupt tests until there is a reliable external recovery/serial path. The failed probe is documented in `boards/tucana.json` and the active handoff in `NOTES.md`.
+2. Obtain a real `DEVELOPMENT_TUCANA` xnu-8796 kernel artifact from the macOS 14 workflow. The Linux workstation lacks Xcode, `xcrun` and the macOS KDK needed for the complete XNU build. The ordered patch preflight currently applies 80 patches and skips only the two documented context mismatches (0031 and 0041); `tools/validate-tucana-xnu.py` checks that target-specific staging and configuration remain enabled.
 3. Package the kernel and a minimal root ramdisk with `tools/mkpayload.py`; keep UFS root disabled.
 4. Establish USB diagnostics before relying on an XNU boot. The live FDT confirms DWC3 topology, not the ABL-to-kernel clock/PHY state.
 5. Only after a real kernel is built and the headless handoff is verified should the port add touch, keys, display power, framebuffer, or storage.

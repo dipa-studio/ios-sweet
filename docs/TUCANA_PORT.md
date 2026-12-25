@@ -38,8 +38,8 @@ The Tucana DTS overlay is `arch/arm64/boot/dts/qcom/tucana-sdmmagpie-overlay.dts
 2. No stock boot image or DTBO has been pulled; no per-device backups exist.
 3. Exact retail model suffix and active DSI panel variant remain unknown; the framebuffer reservation is not a verified pixel buffer.
 4. Physical touch controller remains unconfirmed: Linux reports an active `fts` input node alongside Goodix-related virtual/platform devices.
-5. The XNU workflow currently defaults to `MACHINE_CONFIG=SWEET`; a TUCANA machine config and board identity path are still needed.
-6. The XNU patch series has many Sweet-named files and board-specific drivers. Reuse only the SM7150/Kryo/GIC/PSCI pieces that live evidence supports; gate display, touch, power and storage separately.
+5. The TUCANA machine config and board identity path now exist, but no macOS CI kernel build has completed yet. The local branch has not been pushed, so the workflow has not run for this target.
+6. The XNU patch series still contains many Sweet-named files and board-specific drivers. Only the SM7150/Kryo/GIC/PSCI code is currently shared at compile time; display, touch, power, USB and storage remain gated off in the Tucana ADT.
 
 A machine-readable, explicitly provisional profile is maintained in `boards/tucana.json`. Unknown hardware constants remain `null`; do not fill them from Sweet or guess them.
 
@@ -49,10 +49,10 @@ Run `python3 tools/validate-board.py` to check that the provisional profile rema
 
 1. Live Android FDT, GIC, timer, PSCI, UFS, DWC3 and memory-bank topology are now captured in `boards/tucana-live-fdt.json`.
 2. The first AArch64 probe image is built by `tools/build-tucana-probe.sh`; it was accepted by ABL via temporary `fastboot boot` and Android returned. No partitions were read or written.
-3. Build a distinct TUCANA XNU machine config and Apple Device Tree using the live FDT facts; start single-core, with no framebuffer and no UFS root.
+3. Build and inspect a real `DEVELOPMENT_TUCANA` XNU kernel with the dedicated machine master config; then package it with the headless single-core ADT and a minimal ramdisk.
 4. Three upper-bank RAM locations passed a temporary save/write/readback/restore test. This is sampled access only, not exhaustive TZ/XPU validation.
-5. Bring up USB diagnostics using DWC3 only after verifying the ABL-to-kernel clock/PHY handoff.
-6. Add the physical touch controller, keys, battery, and display only after each controller and rail is verified.
+5. Do not repeat GIC interrupt tests until a reliable external recovery/serial path exists; the previous probe stalled the phone.
+6. Bring up USB diagnostics using DWC3 only after verifying the ABL-to-kernel clock/PHY handoff. Add touch, keys, battery, and display only after each controller and rail is verified.
 
 ## Reference sources
 

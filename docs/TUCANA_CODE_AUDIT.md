@@ -16,7 +16,7 @@ It is an inventory, not permission to run the inherited shim on Tucana.
 | `shim/shim.c` | GICD `0x17a00000`, GICR `0x17a60000` | Read from Tucana live FDT / trusted kernel sources, then validate against hardware |
 | `shim/ufs.c` | UFS host `0x01d84000` | Verify register base and controller state before any access |
 | `tools/mkadt.py` | Sweet RAM map, GIC, timer, framebuffer, UFS, CPU topology, board compatible and synthetic identity | Split into board profile + iPhone userland identity; fail closed when required platform facts are unknown |
-| `.github/workflows/xnu.yml` | `MACHINE_CONFIG=SWEET` by default | Add a Tucana machine config only after the XNU platform expert and board drivers exist |
+| `.github/workflows/xnu.yml` | TUCANA is now the default on `tucana-port`; SWEET remains available | Keep the separate TUCANA machine master/config and its source-staging dependencies in sync; do not enable unverified peripheral drivers |
 
 ## Important behavior hidden behind "read-only"
 
