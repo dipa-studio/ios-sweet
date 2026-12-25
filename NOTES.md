@@ -1,3 +1,19 @@
+# >>> TUCANA PORT HANDOFF (2026-12-25; read first) <<<
+
+**Target:** Xiaomi Mi Note 10 / Mi CC9 Pro family (`tucana`). This checkout is still the unmodified `ios-sweet` baseline on branch `main`; `origin` still points to `dipa-studio/ios-sweet`. No GitHub fork has been created, no source files in the baseline have been changed, and no Tucana image has been built or booted.
+
+**Milestone 1 complete: public hardware reconnaissance.** Cloned the LineageOS Tucana device tree, SM6150 common tree, and a sparse checkout of the SM6150 kernel DTS into ignored `research/tucana-reference/`. See `docs/TUCANA_PORT.md` for the evidence and safe next sequence.
+
+**Verified from public source trees (not yet live-phone verified):** SM7150-AB / Snapdragon 730G; Kryo 470 2+6 CPU; Adreno 618; 6/8 GB LPDDR4x; UFS 2.1; 1080x2340 AMOLED. The kernel DTS lists Goodix GT9886 at I2C 0x5d (GPIO 9 IRQ, GPIO 8 reset) and also an FTS controller for another panel variant. Multiple panel configs exist. Shared SM6150 DTS lists UFS at 0x1d84000. Do not promote any of these into hard-coded boot constants until live FDT / phone data confirms the exact board revision.
+
+**Critical distinction:** Sweet's framebuffer 1080x2400 / 0x9c000000 / stride 4320, GT9896 touch, GPIO/PMIC mappings, memory carve-outs, GIC/MPIDR map, USB PHY state and bootloader handoff are NOT assumed to match Tucana. The shared SoC makes some XNU and Qualcomm platform code reusable, but this has not yet been demonstrated.
+
+**Environment:** workstation `heisenburger`; project `/home/wolfenstiny/Downloads/ios-tucana`. ADB and fastboot currently report no connected devices. `gh` is not installed. Local `adb` and `fastboot` are installed. No `tucana` boot/dtb/dtbo artifacts were found in Downloads or `/run/media`. No phone partition was read or written.
+
+**Next action:** connect the actual Tucana handset and collect read-only model/build properties, live FDT, boot/DTBO metadata, partition map and memory map. Identify exact model (M1910F4G / M1910F4S / M1910F4E), RAM, firmware and panel/touch variant. Back up calibration partitions before any bring-up. Keep all dumps out of git. Then parameterize `tools/mkadt.py`, shim and XNU machine config; use temporary `fastboot boot` only.
+
+---
+
 # iOS 16 on sweet (Redmi Note 10 Pro, SM7150) - working notes
 
 ## Agent handoff / active work (2026-10-15, latest)

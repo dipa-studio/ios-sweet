@@ -1,4 +1,13 @@
-# ios-sweet
+# ios-tucana
+
+**A port of ios-sweet to the Xiaomi Mi Note 10 / Mi CC9 Pro (`tucana`). Work in progress.**
+
+This repository currently contains the upstream ios-sweet source baseline plus the first Tucana hardware reconnaissance. **There is no Tucana kernel, boot image, or successful device boot yet.** The Sweet-specific constants and instructions below are historical reference material, not instructions to run on Tucana.
+
+Start with [the Tucana port status and hardware audit](docs/TUCANA_PORT.md), then read the active handoff at the top of [NOTES.md](NOTES.md). Do not flash or erase partitions using the inherited Sweet instructions.
+
+## Upstream ios-sweet baseline documentation (not valid for Tucana yet)
+
 
 **Apple's iOS 16 running on a Redmi Note 10 Pro.**
 
