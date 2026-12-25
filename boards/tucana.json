@@ -121,6 +121,68 @@
       ],
       "source_file": "kernel/arch/arm64/boot/dts/qcom/xiaomi/tucana/tucana-sdmmagpie.dtsi",
       "note": "Multiple panel variants exist in the public DTS; active panel identity and timing must be obtained from the phone DTBO/live FDT."
+    },
+    "usb": {
+      "source": "public SM7150 downstream FDT blob fdt-tucana from sm7150-mainline/downstream-fdt; not the live FDT read from this phone",
+      "source_url": "https://github.com/sm7150-mainline/downstream-fdt/blob/main/fdt-tucana",
+      "source_sha256": "791d0a8a87b378da4db15ab8c141a2de65712e4c45e4167ffe0fad5ad92d5853",
+      "qcom_wrapper": {
+        "compatible": "qcom,dwc-usb3-msm",
+        "reg_base": "0x0a600000",
+        "reg_size": "0x100000",
+        "clock_names": [
+          "core_clk",
+          "iface_clk",
+          "bus_aggr_clk",
+          "utmi_clk",
+          "sleep_clk",
+          "xo"
+        ],
+        "interrupt_cells": [
+          "0x1e9",
+          "0x82",
+          "0x1e6",
+          "0x1e8"
+        ],
+        "note": "Wrapper interrupt tuple values and clock phandles are source-DTB candidates only; resolve against the exact live DTBO/clock controller before MMIO."
+      },
+      "dwc3_core": {
+        "compatible": "snps,dwc3",
+        "reg_base": "0x0a600000",
+        "reg_size": "0xcd00",
+        "interrupt_candidate": "0x85",
+        "dr_mode": "otg",
+        "maximum_speed": "high-speed",
+        "note": "Public FDT advertises USB 2.0 high-speed and OTG role. This does not prove bootloader device-role state or that DWC3/PHY clocks remain enabled when XNU starts."
+      },
+      "qusb2_phy": {
+        "compatible": "qcom,qusb2phy-v2",
+        "reg_base": "0x088e2000",
+        "reg_size": "0x400",
+        "additional_register_windows": [
+          [
+            "0x00780200",
+            "0x4"
+          ],
+          [
+            "0x088e7014",
+            "0x4"
+          ]
+        ],
+        "note": "USB 2.0 PHY candidate. PHY power/clock/role handoff remains unknown."
+      },
+      "superspeed_phy": {
+        "compatible": "qcom,usb-ssphy-qmp-dp-combo",
+        "reg_base": "0x088e8000",
+        "reg_size": "0x3000",
+        "status_in_reference_fdt": "disabled",
+        "note": "Public FDT marks SuperSpeed PHY disabled. Initial host-video plan should target the high-speed USB2 path; do not access this PHY."
+      },
+      "bootargs_indices_in_reference_blob": {
+        "dtb_idx": "14",
+        "dtbo_idx": "10",
+        "note": "Indices extracted from this public FDT sample only; not independently confirmed against the current phone runtime."
+      }
     }
   },
   "memory_observations": {
