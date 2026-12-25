@@ -116,6 +116,14 @@ def validate(path):
     if safety.get("android_preservation_required") is not True:
         errors.append("Android preservation must remain required")
 
+    headless = profile.get("headless_loader", {})
+    if not headless.get("status", "").startswith("built;"):
+        errors.append("headless_loader status must record a built, untested candidate")
+    if headless.get("mmio_access") != [] or headless.get("partition_access") is not False:
+        errors.append("headless loader must remain free of MMIO and partition access")
+    if headless.get("hardware_smoke_pending") is not True or headless.get("requires_real_xnu_kernel") is not True:
+        errors.append("headless loader must not be misreported as a hardware-tested XNU boot")
+
     if errors:
         for error in errors:
             fail(error)

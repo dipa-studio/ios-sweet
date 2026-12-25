@@ -2,9 +2,11 @@
 
 ## Build target
 
-Patch `xnu/patches/0082-tucana-machine-config.patch` adds `MACHINE_CONFIG=TUCANA`. The manual XNU workflow now offers `TUCANA` and `SWEET`; push builds retain the legacy SWEET fallback. The TUCANA machine flags also define `ARM64_BOARD_CONFIG_SWEET` as a transitional compatibility switch so the existing SM7150 port code is available. TUCANA.h provides a distinct compile-time target. SweetPlatformExpert is selected by the qcom,tucana IOKit match; it does not override hw.target or hw.product. Those remain the intended iPhone userland identity (D22AP / iPhone10,3) supplied by the root ADT compatible and model properties, while qcom,tucana and qcom,sm7150 identify the hardware.
+Patch `xnu/patches/0082-tucana-machine-config.patch` adds `MACHINE_CONFIG=TUCANA`. The manual XNU workflow offers `TUCANA` and `SWEET`; push builds retain the legacy SWEET fallback. TUCANA machine flags also define `ARM64_BOARD_CONFIG_SWEET` as a transitional compatibility switch so the existing SM7150 CPU/GIC/timer code is available.
 
-This is not a wholesale claim that Sweet peripherals match Tucana. The shared GIC handler assumes the Qualcomm non-secure Group 1 interrupt path used by the Sweet port; the live FDT confirms GICv3 and timer PPI 19, but the GIC security grouping still needs a runtime check. The machine config is a first build target, not a declaration that every compiled Sweet service is safe to attach.
+`TUCANA.h` provides a distinct compile-time target. `SweetPlatformExpert` is selected by the `qcom,tucana` IOKit match; it does not override `hw.target` or `hw.product`. Those remain the intended iPhone userland identity (`D22AP` / `iPhone10,3`) supplied by the root ADT's `compatible` and `model` properties, while `qcom,tucana` and `qcom,sm7150` identify the hardware.
+
+This is not a wholesale claim that Sweet peripherals match Tucana. The live FDT confirms GICv3 and timer PPI 19, but non-secure Group 1 interrupt delivery is unresolved. A previous temporary GIC probe failed to re-enumerate over USB for more than 100 seconds and required physical power-button recovery. Do not repeat that probe until an external recovery or serial channel is available.
 
 ## First Apple Device Tree
 
@@ -14,31 +16,30 @@ Generate a headless, single-core ADT:
 python3 tools/mkadt-tucana.py /tmp/tucana-headless.adt --dump
 ```
 
-It sets the iOS userland identity to D22AP / iPhone10,3 while adding `qcom,tucana` for the platform expert. It uses the live-FDT-confirmed GIC windows, 19.2 MHz timer and virtual-timer INTID 19. It intentionally omits:
+It sets the iOS userland identity to D22AP / iPhone10,3 while adding `qcom,tucana` and `qcom,sm7150` for hardware matching. It uses the live-FDT-confirmed GIC windows, 19.2 MHz timer and virtual-timer INTID 19. Under `/arm-io`, it publishes only the verified GIC node; the inherited Sweet watchdog nub is removed because `SweetPlatformExpert` publishes non-GIC `/arm-io` children as IOKit nubs.
+
+It intentionally omits:
 
 - `sweet-fbcon` and the display-controller node;
 - `sweet-ufs` (first root is expected to be a ramdisk);
 - buttons, touch and PMIC nodes.
 
-The ADT selects the upper RAM bank at `0x100000000` (minus the panic-log carve-out). Fixed reserved regions are in the low bank and dynamic shared pools have `alloc-ranges` below 4 GiB in the live FDT. A temporary RAM-only probe successfully saved, wrote, read back and restored words at `0x100100000`, `0x180100000` and `0x1fc900000`; the 10-second success path returned to Android and `sys.boot_completed=1`. This establishes access at three points, not a full memory scrub or proof that every page in the bank is safe.
+The ADT selects the upper RAM bank at `0x100000000` with a kernel-managed size of `0xfcb00000`. Three temporary RAM-only tests at `0x100100000`, `0x180100000` and `0x1fc900000` saved, overwrote, read back and restored their original words, then returned to Android. This establishes sampled access, not a full memory scrub or proof that every page is safe.
 
 The generator warns if `research/ipsw-x/d22ap.adt` is absent. Without that Apple source tree, `/product` is omitted; extract the D22AP DeviceTree from the matching IPSW before expecting full MobileGestalt behavior.
 
+## Headless loader
+
+`tools/build-tucana-headless-shim.sh` builds a separate loader, not the inherited Sweet shim. It has no framebuffer, UFS, GIC, DWC3, PHY or GPIO MMIO code. It parses ABL's Qualcomm FDT for the initrd location, parses Apple's ADT format separately, validates the ADT hardware identity and RAM map, checks every Mach-O segment against the one confirmed RAM bank, creates XNU boot arguments with the entire Video structure zeroed, and jumps with the MMU still off.
+
+`tools/build-tucana-handoff-smoke.sh` builds a synthetic ARM64 Mach-O payload which checks the boot arguments and `qcom,tucana` ADT identity before returning to Android through PSCI. This is a loader handoff test, not XNU. The host-side FDT and ADT parser tests pass, as do boot-image pack/unpack comparisons.
+
 ## Remaining work before an XNU boot
 
-1. Extend highmem coverage if needed and verify GIC non-secure Group 1 behavior with bounded, reset-safe probes.
-2. Add a headless Tucana shim build that does not link the inherited framebuffer or UFS takeover code. Pass `Video=0` to XNU.
-3. Build the xnu-8796 kernel with the `TUCANA` workflow choice and inspect the generated kernel/ADT compatibility.
-4. Package a minimal root ramdisk and the XNU payload. Keep UFS root disabled.
-5. Establish USB diagnostics before attempting an XNU handoff. The Android live FDT confirms DWC3 topology, but not the ABL-to-kernel clock/PHY state.
+1. Do not retry GIC interrupt tests until there is a reliable external recovery/serial path. The failed probe is documented in `boards/tucana.json`.
+2. Obtain a real xnu-8796 kernel artifact from the macOS 14 workflow. The Linux workstation lacks Xcode, `xcrun` and the macOS KDK needed for the complete XNU build.
+3. Package the kernel and a minimal root ramdisk with `tools/mkpayload.py`; keep UFS root disabled.
+4. Establish USB diagnostics before relying on an XNU boot. The live FDT confirms DWC3 topology, not the ABL-to-kernel clock/PHY state.
+5. Only after a real kernel is built and the headless handoff is verified should the port add touch, keys, display power, framebuffer, or storage.
 
-The temporary `tucana-probe.img` test proves the ABL-to-AArch64 entry path only; it does not prove XNU boots.
-
-
-## Patch application audit
-
-The XNU 8796.141.3 source was freshly checked out and the same ordered patch-application policy used by the CI build was simulated. 84 patches applied; six expected compatibility patches were skipped because their paths are absent or their changes are already upstream. Crucially, 0082-tucana-machine-config.patch applied successfully after the Sweet platform and identity patches. The earlier draft of 0082 incorrectly targeted getTargetName / getProductName methods removed by patch 0059; those nonexistent hunks were removed. The remaining platform match changes only the IOKit match string to qcom,tucana.
-
-The generated headless ADT was also tightened: /arm-io now advertises generic arm-io compatibility and contains only the verified GIC node. The inherited Sweet watchdog nub was removed because SweetPlatformExpert publishes non-GIC /arm-io children as IOKit nubs.
-
-A GIC probe attempt is recorded in boards/tucana.json: it failed to re-enumerate for over 100 seconds and required physical power-button recovery. This is not evidence that the GIC is broken; it means the current probe/recovery path is inadequate.
+The temporary `tucana-probe.img` test proves ABL-to-AArch64 entry and PSCI reset. The headless handoff smoke image proves the loader's synthetic boot-argument path. Neither is an XNU boot.

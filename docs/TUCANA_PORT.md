@@ -123,8 +123,16 @@ A separate RAM-only GIC Group 1 / virtual-timer probe was accepted by ABL (`Send
 
 ### XNU patch and ADT preflight (2026-12-25)
 
-A clean xnu-8796.141.3 checkout accepted 84 patches in the workflow's ordered patch loop; six compatibility patches were skipped because their paths are absent or their changes are already upstream. 0082-tucana-machine-config.patch now applies cleanly after patches 0016 and 0059. It no longer attempts to modify getTargetName / getProductName, which patch 0059 removes. The platform expert is selected by the qcom,tucana IOKit match; the Apple userland identity is still D22AP / iPhone10,3 in the root ADT.
+A clean xnu-8796.141.3 checkout accepted 84 patches in the workflow's ordered patch loop; six compatibility patches were skipped: two Sweet HFS patches target absent files, three Monterey/Sonoma patch contexts do not match xnu-8796, and the TrustCache header already exists. 0082-tucana-machine-config.patch now applies cleanly after patches 0016 and 0059. It no longer attempts to modify getTargetName / getProductName, which patch 0059 removes. The platform expert is selected by the qcom,tucana IOKit match; the Apple userland identity is still D22AP / iPhone10,3 in the root ADT.
 
 The generated headless ADT was tightened to publish only the verified GIC under /arm-io; the template watchdog nub was removed. arm-io no longer advertises sweet-io compatibility. The missing D22AP /product subtree remains an explicit limitation because research/ipsw-x/d22ap.adt is not present.
 
 A separate GIC interrupt probe previously failed to re-enumerate over USB for more than 100 seconds and required physical power-button recovery. GIC non-secure Group 1 delivery is therefore still unresolved; do not repeat this probe until a reliable external recovery/serial channel is available.
+
+### Headless XNU loader preflight (2026-12-25)
+
+A separate Tucana loader was added under `shim/tucana_headless.*`. It has no framebuffer, UFS, GIC, DWC3, PHY or GPIO MMIO code. It parses the ABL FDT for the initrd location, then parses Apple's ADT format independently (ADT is not an FDT). The loader validates `qcom,tucana` and `qcom,sm7150`, checks the ADT RAM base/size against the payload, bounds-checks each Mach-O segment and entry point, copies the kernel/ADT, and creates XNU boot arguments with every Video field zero. It hands off with the MMU still off.
+
+`tools/build-tucana-handoff-smoke.sh` builds a synthetic ARM64 Mach-O payload whose entry checks the boot-argument revision, memory map, zeroed Video fields, ADT pointer and `qcom,tucana` identity before issuing PSCI reset. This tests the loader construction and the intended handoff contract; it is not XNU. The generated Android boot image is `shim/out/tucana-headless/tucana-headless.img` and is only a temporary `fastboot boot` candidate. The phone was not connected to USB during this latest build, so this new headless image has not yet been tested on hardware.
+
+Host tests pass for the captured live Qualcomm FDT and generated Apple ADT, including rejection of a truncated ADT and an incorrect compatible string. The Mach-O smoke stub is linked before extraction (no unresolved relocations); the boot image is unpacked and byte-compared against its kernel, ramdisk and DTB inputs. The complete XNU kernel is still not built: the Linux host lacks Xcode, `xcrun` and the macOS KDK.

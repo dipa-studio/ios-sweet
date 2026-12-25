@@ -740,5 +740,24 @@
       "android_boot_completed": true,
       "scope_caveat": "Sampled addresses only; not a full memory scrub or proof that every page in the bank is safe."
     }
+  },
+  "headless_loader": {
+    "status": "built; synthetic Mach-O handoff smoke image generated; not yet tested on hardware",
+    "entry": "AArch64 ARM64 Image, accepts EL1/EL2 and calls tucana_shim_main",
+    "payload": "SWEETXNU v1 payload from tools/mkpayload.py, passed in Android boot ramdisk",
+    "adt": "Apple Device Tree parsed separately from the Qualcomm FDT passed by ABL",
+    "checks": [
+      "ABL FDT magic/size and /chosen initrd-start/initrd-end",
+      "Apple ADT structure, root qcom,tucana and qcom,sm7150 compatibles",
+      "ADT dram-base/dram-size match the payload",
+      "all Mach-O segment source and destination bounds",
+      "entry point lies in a file-backed segment",
+      "kernel, ADT and boot_args fit inside the validated upper RAM bank"
+    ],
+    "boot_args_video": "all zero",
+    "mmio_access": [],
+    "partition_access": false,
+    "requires_real_xnu_kernel": true,
+    "hardware_smoke_pending": true
   }
 }

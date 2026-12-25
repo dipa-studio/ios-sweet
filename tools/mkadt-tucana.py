@@ -5,7 +5,7 @@ The tree reuses only the live-FDT-verified SM7150/Kryo-470/GICv3/timer
 primitives. It intentionally omits framebuffer, UFS, buttons, touch and
 display nodes. The high DDR bank is selected because fixed carve-outs are
 in the low bank and dynamic reserved pools are constrained below 4 GiB;
-TZ/XPU accessibility of highmem must still be tested before XNU uses it.
+three highmem samples passed save/write/readback/restore; this is not an exhaustive memory or TZ/XPU test.
 """
 import argparse
 import importlib.util
