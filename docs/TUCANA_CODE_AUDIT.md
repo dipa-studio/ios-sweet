@@ -42,6 +42,27 @@ A Goodix platform/virtual device was also observed. Do not choose FTS or Goodix
 driver code until the active device's driver binding and live device-tree node
 are matched.
 
+## Additional public-DTS candidates (not live-confirmed)
+
+A second pass through the checked-out public SM6150/Tucana DTS identified useful
+candidates now recorded under `reference_candidates` in `boards/tucana.json`:
+
+- GICv3 distributor `0x17a00000` and redistributor `0x17a60000` (SM6150 common DTS).
+- Generic timer frequency 19.2 MHz and virtual timer PPI candidate INTID 19
+  (SM6150 common DTS interrupt tuple order).
+- UFSHCI register window `0x01d84000` / `0x3000` (SM6150 common DTS).
+- Tucana overlay includes both `st,fts` at I2C `0x49` and `goodix,gt9886`
+  at `0x5d`, sharing GPIO 9 IRQ / GPIO 8 reset in the listed nodes. The Android
+  input name `fts` makes the FTS node a stronger lead, but does not alone prove
+  its physical binding.
+- Several panel variants are declared, so the exact active AMOLED panel is
+  still unknown without the live FDT/DTBO selection.
+
+These are reference candidates, not board-profile boot constants. The verified
+`platform_constants` remain null until checked against the actual running
+phone/bootloader handoff. The public DTS does not supply a safe substitute for
+the phone's actual RAM map, reserved-memory layout, or boot framebuffer address.
+
 ## Build smoke-test result (2026-12-25)
 
 The inherited shim sources now compile and link as an AArch64 ELF with the

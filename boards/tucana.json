@@ -15,9 +15,15 @@
     "bootloader_unlocked_reported": true
   },
   "display": {
-    "panel_resolution_candidate": [1080, 2340],
+    "panel_resolution_candidate": [
+      1080,
+      2340
+    ],
     "panel_resolution_source": "public LineageOS Tucana device tree; not yet verified against active live DSI panel node",
-    "surfaceflinger_composition_size_observed": [1440, 2880],
+    "surfaceflinger_composition_size_observed": [
+      1440,
+      2880
+    ],
     "framebuffer_physical_address": null,
     "framebuffer_stride_bytes": null,
     "dsi_panel_compatible": null,
@@ -26,7 +32,10 @@
   },
   "touch": {
     "active_linux_input_name_observed": "fts",
-    "linux_abs_mt_max_observed": [1079, 2339],
+    "linux_abs_mt_max_observed": [
+      1079,
+      2339
+    ],
     "goodix_virtual_input_device_observed": true,
     "goodix_platform_device_observed": "goodix_ts.0",
     "physical_controller": null,
@@ -54,5 +63,57 @@
     "partition_dumps_performed": false,
     "fastboot_experiments_performed": false,
     "android_preservation_required": true
+  },
+  "reference_candidates": {
+    "source": "public LineageOS/Linux device tree in ignored research/tucana-reference; not live bootloader FDT",
+    "gic": {
+      "gicd_base": "0x17a00000",
+      "gicd_size": "0x10000",
+      "gicr_base": "0x17a60000",
+      "gicr_size": "0x100000",
+      "source_file": "kernel/arch/arm64/boot/dts/qcom/sm6150.dtsi"
+    },
+    "generic_timer": {
+      "frequency_hz": 19200000,
+      "virtual_timer_intid_candidate": 19,
+      "source_file": "kernel/arch/arm64/boot/dts/qcom/sm6150.dtsi",
+      "note": "Derived from arm,armv8-timer interrupt tuple order; verify against live runtime before use."
+    },
+    "ufs": {
+      "register_base": "0x01d84000",
+      "register_size": "0x3000",
+      "source_file": "kernel/arch/arm64/boot/dts/qcom/sm6150.dtsi",
+      "note": "Common SoC DTS candidate; controller state and board-level clock/power handoff are unverified."
+    },
+    "touch": [
+      {
+        "controller": "FocalTech/FTS family",
+        "compatible": "st,fts",
+        "i2c_address": "0x49",
+        "irq_gpio": 9,
+        "reset_gpio": 8,
+        "source_file": "kernel/arch/arm64/boot/dts/qcom/xiaomi/tucana/tucana-sdmmagpie.dtsi",
+        "note": "Matches active Android input name fts; runtime driver binding still needs confirmation."
+      },
+      {
+        "controller": "Goodix GT9886",
+        "compatible": "goodix,gt9886",
+        "i2c_address": "0x5d",
+        "irq_gpio": 9,
+        "reset_gpio": 8,
+        "source_file": "kernel/arch/arm64/boot/dts/qcom/xiaomi/tucana/tucana-sdmmagpie.dtsi",
+        "note": "Alternate enabled DTS node; not proven to be the active physical controller."
+      }
+    ],
+    "display": {
+      "candidate_panel_nodes": [
+        "xiaomi f4 41 06 0a fhd cmd",
+        "xiaomi f4 36 02 0b fhd cmd",
+        "xiaomi f4 42 06 0c fhd cmd",
+        "sw43404 amoled video"
+      ],
+      "source_file": "kernel/arch/arm64/boot/dts/qcom/xiaomi/tucana/tucana-sdmmagpie.dtsi",
+      "note": "Multiple panel variants exist in the public DTS; active panel identity and timing must be obtained from the phone DTBO/live FDT."
+    }
   }
 }
