@@ -41,8 +41,10 @@ reference FDT's bootargs contain DTB/DTBO indices 14/10. The current phone
 reports `ro.boot.dtb_idx=12` and `ro.boot.dtbo_idx=3`, so this public blob is
 not the exact active DTB/DTBO variant. A read-only live `getprop` check does
 confirm `ro.boot.usbcontroller=a600000.dwc3`; `sys.usb.config` and
-`sys.usb.state` are both `adb`. This confirms the controller alias, not its
-clock/PHY state or bootloader-to-XNU handoff state.
+`sys.usb.state` are both `adb`. `/sys/class/udc` also lists
+`a600000.dwc3`; its child state attributes are not readable to the shell
+user. This confirms Android has registered the UDC, not its clock/PHY state
+or bootloader-to-XNU handoff state.
 
 ## Host-side implementation
 

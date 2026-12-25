@@ -205,6 +205,8 @@
     "dtb_idx_observed": 12,
     "dtbo_idx_observed": 3,
     "source": "read-only adb shell getprop on the current Android boot, 2026-12-25",
-    "note": "Controller alias matches the public DWC3 node naming, but the live DTB/DTBO indices (12/3) differ from the public reference blob (14/10). Controller registers, clock/PHY state and XNU handoff remain unknown."
+    "note": "Controller alias matches the public DWC3 node naming, but the live DTB/DTBO indices (12/3) differ from the public reference blob (14/10). Controller registers, clock/PHY state and XNU handoff remain unknown. The Linux UDC class contains a600000.dwc3, but its state attributes are inaccessible to the shell user.",
+    "udc_name_observed": "a600000.dwc3",
+    "udc_sysfs_state": "UDC class entry exists; state/child attributes not readable to adb shell"
   }
 }
