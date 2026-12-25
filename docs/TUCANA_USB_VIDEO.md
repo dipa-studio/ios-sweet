@@ -43,8 +43,10 @@ not the exact active DTB/DTBO variant. A read-only live `getprop` check does
 confirm `ro.boot.usbcontroller=a600000.dwc3`; `sys.usb.config` and
 `sys.usb.state` are both `adb`. `/sys/class/udc` also lists
 `a600000.dwc3`; its child state attributes are not readable to the shell
-user. This confirms Android has registered the UDC, not its clock/PHY state
-or bootloader-to-XNU handoff state.
+user. Platform driver links resolve to `msm-dwc3` (Qualcomm wrapper) and
+`dwc3` (core). Runtime power attributes are also not readable. This confirms
+Android has registered the UDC, not its clock/PHY state or bootloader-to-XNU
+handoff state.
 
 ## Host-side implementation
 
