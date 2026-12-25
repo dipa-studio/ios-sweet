@@ -8,11 +8,12 @@ architecture, not a claim that the Tucana USB controller is initialized.
 
 ## Transport choice
 
-Prefer USB CDC-ECM (USB Ethernet) as the first video transport if the
+Prefer USB CDC-ECM/RNDIS (USB Ethernet) as the first video transport if the
 bootloader leaves the DWC3 controller and PHY in a usable state. XNU would
 expose a small point-to-point network interface and send JPEG frames as UDP
-datagrams to host address `192.168.7.1:5150`; the phone endpoint is planned as
-`192.168.7.2`.
+datagrams to the host address on the tether interface, port `5150`. Addresses
+are discovered at runtime; Android tethering assigned `192.168.207.225` to the
+phone and `192.168.207.4` to the host during the first live test.
 
 This reuses the proven *concept* from the Sweet project (CDC-ECM + UDP logs),
 but does not reuse Sweet MMIO addresses, clock assumptions, PHY overrides,
@@ -53,8 +54,8 @@ handoff state.
   datagrams, duplicate chunks, corruption, malformed headers, valid JPEG
   decoding, and an actual localhost UDP round trip (Pillow is needed for the
   JPEG decode test).
-- `tools/tucana-usb-video.sh INTERFACE`: configures the host USB Ethernet
-  interface as `192.168.7.1/24` and launches the viewer.
+- `tools/tucana-usb-video.sh INTERFACE`: discovers the IPv4 address already assigned to the USB Ethernet interface
+  and launches the viewer without changing tethering configuration.
 
 ## Datagram protocol v1
 
@@ -91,6 +92,19 @@ Optional GUI dependencies: Python Tkinter and Pillow. Headless receiver:
 ```sh
 python3 tools/tucana_usb_video.py --headless --output /tmp/tucana-latest.jpg
 ```
+
+## First live RNDIS transport test
+
+On 2026-12-25, Android USB tethering exposed `rndis0` on the Tucana and
+`usb0` on the Linux host. The host reached the phone at
+`192.168.207.225` from `192.168.207.4` with 0% packet loss. A 615-byte
+synthetic JPEG was wrapped in one valid TUCV v1 datagram, pushed to Android
+with ADB, and sent from Android using Toybox `nc -u` to host UDP port 5150.
+The receiver reassembled the frame, verified its CRC32, saved it, and Pillow
+successfully decoded it as a 64x64 RGB JPEG. The Tk viewer was then launched
+on the host and a second copy of the test datagram was sent while it was
+listening. This proves Android-to-host UDP/JPEG transport over the live RNDIS
+link; it does not yet prove a continuous sender or XNU-side USB support.
 
 ## QEMU strategy and limits
 
