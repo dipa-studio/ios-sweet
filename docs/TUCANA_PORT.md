@@ -74,3 +74,16 @@ Control path to port:
 4. **Recovery/debug:** retain persistent kernel logging and USB diagnostics. ADB is available only while Android is running; it is not automatically an iOS control channel after XNU takes over.
 
 SpringBoard/backboardd are already part of the inherited iOS userland experiment. The intended user interaction is the Tucana touchscreen feeding HID digitizer events, with framebuffer presentation carrying the rendered UI. No GUI has been booted on Tucana yet.
+
+## Live Android reconnaissance refresh (2026-12-25)
+
+ADB reconnected to `tucana` (`Mi Note 10`, Android 11, build `V13.0.2.0.RFDMIXM`). Read-only observations:
+
+- Android reports 5,702,060 KiB total RAM; 2,797,384 KiB available at capture time.
+- The exported FDT directory contains a reserved-memory node named `cont_splash_region@9c000000`. This is a **base-address lead only**: Android denies reads of the node's `reg`, flags, and other FDT properties. Its size, ownership, pixel format, stride, and bootloader handoff remain unknown.
+- `dumpsys display` reports an active Android display mode of 1440x2880 at approximately 60 Hz. This is not proof of native DSI panel timing or boot framebuffer geometry.
+- The DSI connector sysfs attributes and live FDT property contents are permission denied; `/proc/cmdline` is also denied. The active panel node therefore remains unidentified.
+- `fts` remains the active Linux touchscreen input, with ABS_MT maxima 1079x2339. This confirms Android's input interface, not yet the physical controller's binding details.
+- Battery was 64% while connected; no reboot or bootloader transition was attempted.
+
+No partitions were read or written. No boot image was generated or attempted. All observations are kept separate from verified boot constants.

@@ -28,7 +28,14 @@
     "framebuffer_stride_bytes": null,
     "dsi_panel_compatible": null,
     "dsi_controller": "ae94000.qcom,mdss_dsi_ctrl0 (candidate primary controller)",
-    "status": "not initialized by ios-tucana"
+    "status": "not initialized by ios-tucana",
+    "android_active_mode_observed": {
+      "width": 1440,
+      "height": 2880,
+      "refresh_rate_hz": 60.000004,
+      "source": "dumpsys display; Android logical/physical display report, not proof of native DSI panel timing or boot framebuffer geometry"
+    },
+    "android_display_state_observed": "ON"
   },
   "touch": {
     "active_linux_input_name_observed": "fts",
@@ -115,5 +122,18 @@
       "source_file": "kernel/arch/arm64/boot/dts/qcom/xiaomi/tucana/tucana-sdmmagpie.dtsi",
       "note": "Multiple panel variants exist in the public DTS; active panel identity and timing must be obtained from the phone DTBO/live FDT."
     }
-  }
+  },
+  "memory_observations": {
+    "source": "Android-exported /sys/firmware/devicetree/base directory listing; property contents are permission denied",
+    "reserved_memory_node_observed": "cont_splash_region@9c000000",
+    "reserved_memory_base_candidate": "0x9c000000",
+    "reserved_memory_size": null,
+    "note": "Node name suggests a continuous splash reservation at this base. Size, no-map/reusable flags, pixel format, stride, and ownership are not readable; do not treat as a verified framebuffer handoff."
+  },
+  "live_observation_limits": [
+    "Android denies reads of live FDT property contents, including /chosen/bootargs, /memory/reg, and reserved-memory reg properties.",
+    "Android denies reads of DRM DSI connector status/modes and panel_info sysfs properties.",
+    "/proc/cmdline and /proc/iomem are not readable to the shell user.",
+    "dumpsys display reports 1440x2880 at 60Hz, but this is not a native DSI panel identification."
+  ]
 }
