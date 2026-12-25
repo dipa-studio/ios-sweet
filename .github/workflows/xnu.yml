@@ -38,9 +38,10 @@ env:
 
 jobs:
   build:
-    # GitHub retired macos-14 on 2026-11-02; macos-15 is the supported replacement.
-    # Validate the newer Xcode/iig output against this XNU revision in CI.
-    runs-on: macos-15
+    # Use the Intel macOS 15 label explicitly: macos-15 currently maps to
+    # an M1 runner, whose ARM64 pool is capacity-constrained. The Intel runner
+    # can still cross-compile the arm64 Tucana kernel.
+    runs-on: macos-15-intel
     timeout-minutes: 120
     steps:
       - uses: actions/checkout@v4
@@ -64,10 +65,9 @@ jobs:
           printf '#!/bin/sh\nexit 0\n' | sudo tee /usr/local/bin/xcodes >/dev/null
           sudo chmod +x /usr/local/bin/xcodes
           sw_vers
-          ls -d /Applications/Xcode*.app
-          XC=$(ls -d /Applications/Xcode_*.app | sort -V | head -1)
-          echo "DEVELOPER_DIR=$XC/Contents/Developer" >> "$GITHUB_ENV"
-          sudo xcode-select -s "$XC"
+          ls -ld /Applications/Xcode*.app 2>/dev/null || true
+          # Use the runner image default; app bundle names differ across images.
+          xcode-select -p
           xcodebuild -version
           xcrun --find iig
 
