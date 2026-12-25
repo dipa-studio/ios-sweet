@@ -8,6 +8,7 @@ Start with [the Tucana port status and hardware audit](docs/TUCANA_PORT.md), the
 
 Validate the provisional board profile with `python3 tools/validate-board.py`.
 The current low-level Sweet assumptions and Tucana implementation gates are inventoried in [the source-port audit](docs/TUCANA_CODE_AUDIT.md).
+Run `tools/check-shim-aarch64.sh` for an inherited-shim AArch64 compile/link smoke test; its output is not a Tucana boot image.
 
 ## Upstream ios-sweet baseline documentation (not valid for Tucana yet)
 

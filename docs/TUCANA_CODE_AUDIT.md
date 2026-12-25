@@ -42,6 +42,20 @@ A Goodix platform/virtual device was also observed. Do not choose FTS or Goodix
 driver code until the active device's driver binding and live device-tree node
 are matched.
 
+## Build smoke-test result (2026-12-25)
+
+The inherited shim sources now compile and link as an AArch64 ELF with the
+workstation's Clang/LLD toolchain using `tools/check-shim-aarch64.sh`. The
+host framebuffer renderer also produced a correctly sized 1080x2400 PPM, and
+`tools/validate-repo.py` plus `tools/validate-board.py` pass.
+
+This is **not a Tucana boot image**. It only verifies that the inherited source
+is syntactically and link-time coherent. The generated shim still contains the
+Sweet GIC, framebuffer, RAM, timer, and UFS assumptions listed above. No
+Tucana ADT can be safely generated from the currently known facts, and no
+phone boot test was possible because the device was not connected during this
+work session.
+
 ## Next implementation gates
 
 1. Introduce an explicit board configuration layer for the shim and ADT generator.
