@@ -2,7 +2,7 @@
 
 **Target:** Xiaomi Mi Note 10 / Mi CC9 Pro family, codename `tucana`.
 **Baseline:** `ios-sweet` (Redmi Note 10 Pro, codename `sweet`).
-**Status:** hardware reconnaissance only; no Tucana boot image has been built or tested.
+**Status:** live Android-side reconnaissance complete; no Tucana kernel or boot image has been built or tested.
 
 ## Confirmed from public device trees
 
@@ -34,11 +34,14 @@ The Tucana DTS overlay is `arch/arm64/boot/dts/qcom/tucana-sdmmagpie-overlay.dts
 
 ## Current blockers / required evidence
 
-1. The target phone is not connected to the workstation (ADB and fastboot both report no devices).
-2. No Tucana boot image, DTB/DTBO, live FDT, partition map, or per-device backup exists in this checkout.
-3. Exact model / RAM / firmware / panel revision is unknown.
+1. Live FDT property reads and `/proc/iomem` are permission-restricted in the current Android shell.
+2. No stock boot image or DTBO has been pulled; no per-device backups exist.
+3. Exact retail model suffix and active DSI panel variant remain unknown.
+4. Physical touch controller remains unconfirmed: Linux reports an active `fts` input node alongside Goodix-related virtual/platform devices.
 4. The XNU workflow currently hardcodes `MACHINE_CONFIG=SWEET`; machine config and platform matching must be made target-aware before a Tucana kernel build.
 5. The XNU patch series has many Sweet-named files and board-specific drivers. Preserve generic work; isolate or parameterize the hardware-specific pieces rather than blindly renaming every string.
+
+A machine-readable, explicitly provisional profile is maintained in `boards/tucana.json`. Unknown hardware constants remain `null`; do not fill them from Sweet or guess them.
 
 ## Safe next sequence
 
@@ -55,3 +58,17 @@ The Tucana DTS overlay is `arch/arm64/boot/dts/qcom/tucana-sdmmagpie-overlay.dts
 - LineageOS SM6150 common tree: https://github.com/LineageOS/android_device_xiaomi_sm6150-common
 - LineageOS SM6150 kernel: https://github.com/LineageOS/android_kernel_xiaomi_sm6150
 - LineageOS device specifications: https://github.com/LineageOS/lineage_wiki/blob/main/_data/devices/tucana_variant1.yml
+
+
+## Control and display strategy
+
+The inherited project has two separate display dimensions: the Android-side physical panel/framebuffer and the iPhone X logical display identity exposed to SpringBoard. The latter is a userland compatibility choice; it does not establish the physical panel mode. Tucana's public device tree suggests a 1080x2340 panel, while the live Linux touchscreen coordinate maxima are 1079x2339. SurfaceFlinger reported 1440x2880 composition dimensions, which must not be substituted for DSI timings.
+
+Control path to port:
+
+1. **Early diagnostics:** keep the boot shim's framebuffer console, but parameterize its base, width, height and stride. Do not enable it on Tucana until the live splash framebuffer reservation is known.
+2. **Display output:** initially reuse the bootloader handoff framebuffer, avoiding a new DSI modeset. Later identify the active panel node, rails, reset sequence and DSI timings before implementing native panel power/modesetting.
+3. **Touch input:** port the verified physical controller path into the existing HID digitizer service. Preserve coordinate range/orientation and validate touch-to-display scaling; do not assume the Goodix path merely because a virtual Goodix device exists.
+4. **Recovery/debug:** retain persistent kernel logging and USB diagnostics. ADB is available only while Android is running; it is not automatically an iOS control channel after XNU takes over.
+
+SpringBoard/backboardd are already part of the inherited iOS userland experiment. The intended user interaction is the Tucana touchscreen feeding HID digitizer events, with framebuffer presentation carrying the rendered UI. No GUI has been booted on Tucana yet.

@@ -1,0 +1,58 @@
+{
+  "schema_version": 1,
+  "board": "tucana",
+  "family": "xiaomi-tucana",
+  "status": "reconnaissance",
+  "source_baseline": "ios-sweet",
+  "device": {
+    "product": "Mi Note 10",
+    "codename": "tucana",
+    "android_fingerprint": "Xiaomi/tucana/tucana:11/RKQ1.200826.002/V13.0.2.0.RFDMIXM:user/release-keys",
+    "soc_platform": "sm6150",
+    "soc_hardware": "Qualcomm SM7150",
+    "cpu_logical_count": 8,
+    "ram_total_kib_observed": 5702060,
+    "bootloader_unlocked_reported": true
+  },
+  "display": {
+    "panel_resolution_candidate": [1080, 2340],
+    "panel_resolution_source": "public LineageOS Tucana device tree; not yet verified against active live DSI panel node",
+    "surfaceflinger_composition_size_observed": [1440, 2880],
+    "framebuffer_physical_address": null,
+    "framebuffer_stride_bytes": null,
+    "dsi_panel_compatible": null,
+    "dsi_controller": "ae94000.qcom,mdss_dsi_ctrl0 (candidate primary controller)",
+    "status": "not initialized by ios-tucana"
+  },
+  "touch": {
+    "active_linux_input_name_observed": "fts",
+    "linux_abs_mt_max_observed": [1079, 2339],
+    "goodix_virtual_input_device_observed": true,
+    "goodix_platform_device_observed": "goodix_ts.0",
+    "physical_controller": null,
+    "status": "driver binding and physical controller not yet confirmed"
+  },
+  "storage": {
+    "controller": "UFS",
+    "boot_partition_alias_observed": "boot",
+    "dtbo_partition_alias_observed": "dtbo",
+    "userdata_partition_alias_observed": "userdata",
+    "partition_contents_read": false
+  },
+  "platform_constants": {
+    "dram_map": null,
+    "reserved_memory": null,
+    "gicd_base": null,
+    "gicr_base": null,
+    "timer_frequency_hz": null,
+    "virtual_timer_intid": null,
+    "ufs_register_base": null,
+    "splash_framebuffer_base": null
+  },
+  "safety": {
+    "partition_writes_performed": false,
+    "partition_dumps_performed": false,
+    "fastboot_experiments_performed": false,
+    "android_preservation_required": true
+  }
+}
