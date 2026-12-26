@@ -1,0 +1,763 @@
+{
+  "schema_version": 1,
+  "board": "tucana",
+  "family": "xiaomi-tucana",
+  "status": "reconnaissance",
+  "source_baseline": "ios-sweet",
+  "device": {
+    "product": "Mi Note 10",
+    "codename": "tucana",
+    "android_fingerprint": "Xiaomi/tucana/tucana:11/RKQ1.200826.002/V13.0.2.0.RFDMIXM:user/release-keys",
+    "soc_platform": "sm6150",
+    "soc_hardware": "Qualcomm SM7150",
+    "cpu_logical_count": 8,
+    "ram_total_kib_observed": 5702060,
+    "bootloader_unlocked_reported": true
+  },
+  "display": {
+    "panel_resolution_candidate": [
+      1080,
+      2340
+    ],
+    "panel_resolution_source": "public LineageOS Tucana device tree; not yet verified against active live DSI panel node",
+    "surfaceflinger_composition_size_observed": [
+      1440,
+      2880
+    ],
+    "framebuffer_physical_address": null,
+    "framebuffer_stride_bytes": null,
+    "dsi_panel_compatible": null,
+    "dsi_controller": "ae94000.qcom,mdss_dsi_ctrl0 (candidate primary controller)",
+    "status": "not initialized by ios-tucana",
+    "android_active_mode_observed": {
+      "width": 1440,
+      "height": 2880,
+      "refresh_rate_hz": 60.000004,
+      "source": "dumpsys display; Android logical/physical display report, not proof of native DSI panel timing or boot framebuffer geometry"
+    },
+    "android_display_state_observed": "ON"
+  },
+  "touch": {
+    "active_linux_input_name_observed": "fts",
+    "linux_abs_mt_max_observed": [
+      1079,
+      2339
+    ],
+    "goodix_virtual_input_device_observed": true,
+    "goodix_platform_device_observed": "goodix_ts.0",
+    "physical_controller": null,
+    "status": "driver binding and physical controller not yet confirmed"
+  },
+  "storage": {
+    "controller": "UFS",
+    "boot_partition_alias_observed": "boot",
+    "dtbo_partition_alias_observed": "dtbo",
+    "userdata_partition_alias_observed": "userdata",
+    "partition_contents_read": false
+  },
+  "platform_constants": {
+    "dram_map": [
+      {
+        "base": 2147483648,
+        "size": 2147483648
+      },
+      {
+        "base": 4294967296,
+        "size": 4240441344
+      }
+    ],
+    "reserved_memory": [
+      {
+        "node": "hyp_region@85700000",
+        "regions": [
+          {
+            "base": 2238709760,
+            "size": 6291456
+          }
+        ],
+        "no_map": true,
+        "reusable": false,
+        "status": "okay"
+      },
+      {
+        "node": "xbl_aop_mem@85e00000",
+        "regions": [
+          {
+            "base": 2246049792,
+            "size": 2093056
+          }
+        ],
+        "no_map": true,
+        "reusable": false,
+        "status": "okay"
+      },
+      {
+        "node": "sec_apps_region@85fff000",
+        "regions": [
+          {
+            "base": 2248142848,
+            "size": 4096
+          }
+        ],
+        "no_map": true,
+        "reusable": false,
+        "status": "okay"
+      },
+      {
+        "node": "smem@86000000",
+        "regions": [
+          {
+            "base": 2248146944,
+            "size": 2097152
+          }
+        ],
+        "no_map": true,
+        "reusable": false,
+        "status": "okay"
+      },
+      {
+        "node": "removed_region@86200000",
+        "regions": [
+          {
+            "base": 2250244096,
+            "size": 76546048
+          }
+        ],
+        "no_map": true,
+        "reusable": false,
+        "status": "okay"
+      },
+      {
+        "node": "camera_region@8ab00000",
+        "regions": [
+          {
+            "base": 2326790144,
+            "size": 5242880
+          }
+        ],
+        "no_map": true,
+        "reusable": false,
+        "status": "okay"
+      },
+      {
+        "node": "modem_region@8b000000",
+        "regions": [
+          {
+            "base": 2332033024,
+            "size": 138412032
+          }
+        ],
+        "no_map": true,
+        "reusable": false,
+        "status": "okay"
+      },
+      {
+        "node": "pil_video_region@93400000",
+        "regions": [
+          {
+            "base": 2470445056,
+            "size": 5242880
+          }
+        ],
+        "no_map": true,
+        "reusable": false,
+        "status": "okay"
+      },
+      {
+        "node": "cdsp_regions@93900000",
+        "regions": [
+          {
+            "base": 2475687936,
+            "size": 31457280
+          }
+        ],
+        "no_map": true,
+        "reusable": false,
+        "status": "okay"
+      },
+      {
+        "node": "pil_adsp_region@95700000",
+        "regions": [
+          {
+            "base": 2507145216,
+            "size": 39845888
+          }
+        ],
+        "no_map": true,
+        "reusable": false,
+        "status": "okay"
+      },
+      {
+        "node": "wlan_msa_region@97d00000",
+        "regions": [
+          {
+            "base": 2546991104,
+            "size": 1572864
+          }
+        ],
+        "no_map": true,
+        "reusable": false,
+        "status": "okay"
+      },
+      {
+        "node": "npu_region@97e80000",
+        "regions": [
+          {
+            "base": 2548563968,
+            "size": 524288
+          }
+        ],
+        "no_map": true,
+        "reusable": false,
+        "status": "okay"
+      },
+      {
+        "node": "ips_fw_region@97f00000",
+        "regions": [
+          {
+            "base": 2549088256,
+            "size": 65536
+          }
+        ],
+        "no_map": true,
+        "reusable": false,
+        "status": "okay"
+      },
+      {
+        "node": "ipa_gsi_region@97f10000",
+        "regions": [
+          {
+            "base": 2549153792,
+            "size": 20480
+          }
+        ],
+        "no_map": true,
+        "reusable": false,
+        "status": "okay"
+      },
+      {
+        "node": "gpu_region@97f15000",
+        "regions": [
+          {
+            "base": 2549174272,
+            "size": 8192
+          }
+        ],
+        "no_map": true,
+        "reusable": false,
+        "status": "okay"
+      },
+      {
+        "node": "qseecom_region@9e400000",
+        "regions": [
+          {
+            "base": 2654994432,
+            "size": 20971520
+          }
+        ],
+        "no_map": true,
+        "reusable": false,
+        "status": "okay"
+      },
+      {
+        "node": "cdsp_sec_regions@0x9f800000",
+        "regions": [
+          {
+            "base": 2675965952,
+            "size": 31457280
+          }
+        ],
+        "no_map": true,
+        "reusable": false,
+        "status": "okay"
+      },
+      {
+        "node": "cont_splash_region@9c000000",
+        "regions": [
+          {
+            "base": 2617245696,
+            "size": 24117248
+          }
+        ],
+        "no_map": false,
+        "reusable": false,
+        "status": "okay"
+      },
+      {
+        "node": "disp_rdump_region@9c000000",
+        "regions": [
+          {
+            "base": 2617245696,
+            "size": 25165824
+          }
+        ],
+        "no_map": false,
+        "reusable": false,
+        "status": "okay"
+      },
+      {
+        "node": "dfps_data_region@9d700000",
+        "regions": [
+          {
+            "base": 2641362944,
+            "size": 1048576
+          }
+        ],
+        "no_map": false,
+        "reusable": false,
+        "status": "okay"
+      },
+      {
+        "node": "ramdump_fb_region@af000000",
+        "regions": [
+          {
+            "base": 2936012800,
+            "size": 16777216
+          }
+        ],
+        "no_map": true,
+        "reusable": false,
+        "status": "okay"
+      },
+      {
+        "node": "xbl_dump_mem@85d00000",
+        "regions": [
+          {
+            "base": 2245001216,
+            "size": 1048576
+          }
+        ],
+        "no_map": true,
+        "reusable": false,
+        "status": "okay"
+      }
+    ],
+    "gicd_base": 396361728,
+    "gicr_base": 396754944,
+    "timer_frequency_hz": 19200000,
+    "virtual_timer_intid": 19,
+    "ufs_register_base": 30949376,
+    "splash_framebuffer_base": null,
+    "usb_controller_base": 174063616,
+    "usb2_phy_base": 143532032,
+    "geni_uart_base": 8962048,
+    "source": "live /sys/firmware/fdt captured from Android after active DTBO merge; see boards/tucana-live-fdt.json",
+    "handoff_caveat": "Captured from the running Android kernel after DTBO merge; hardware topology is live, but pre-kernel ABL clock/PHY state and framebuffer handoff are not proven.",
+    "highmem_access_tested_points": [
+      4296015872,
+      6443499520,
+      8532262912
+    ]
+  },
+  "safety": {
+    "partition_writes_performed": false,
+    "partition_dumps_performed": false,
+    "fastboot_experiments_performed": true,
+    "android_preservation_required": true,
+    "fastboot_boot_test": {
+      "date": "2026-12-25",
+      "command": "fastboot boot shim/out/tucana-probe/tucana-probe.img",
+      "result": "ABL accepted image; ADB returned to Android as tucana; sys.boot_completed=1",
+      "partition_writes": false,
+      "partition_reads": false,
+      "temporary_ram_only": true
+    },
+    "highmem_access_test": {
+      "temporary_ram_only": true,
+      "restored_original_words": true,
+      "partition_reads": false,
+      "partition_writes": false,
+      "addresses": [
+        "0x100100000",
+        "0x180100000",
+        "0x1fc900000"
+      ],
+      "result": "pass"
+    },
+    "gic_probe_test": {
+      "date": "2026-12-25",
+      "command": "fastboot boot shim/out/tucana-gic-probe/tucana-gic-probe.img",
+      "result": "ABL accepted image, but neither ADB nor Fastboot re-enumerated for more than 100 seconds",
+      "temporary_ram_only": true,
+      "partition_reads": false,
+      "partition_writes": false,
+      "recovery_required": "physical power-button reset before any further device tests"
+    }
+  },
+  "reference_candidates": {
+    "source": "public LineageOS/Linux device tree in ignored research/tucana-reference; not live bootloader FDT",
+    "gic": {
+      "gicd_base": "0x17a00000",
+      "gicd_size": "0x10000",
+      "gicr_base": "0x17a60000",
+      "gicr_size": "0x100000",
+      "source_file": "kernel/arch/arm64/boot/dts/qcom/sm6150.dtsi"
+    },
+    "generic_timer": {
+      "frequency_hz": 19200000,
+      "virtual_timer_intid_candidate": 19,
+      "source_file": "kernel/arch/arm64/boot/dts/qcom/sm6150.dtsi",
+      "note": "Derived from arm,armv8-timer interrupt tuple order; verify against live runtime before use."
+    },
+    "ufs": {
+      "register_base": "0x01d84000",
+      "register_size": "0x3000",
+      "source_file": "kernel/arch/arm64/boot/dts/qcom/sm6150.dtsi",
+      "note": "Common SoC DTS candidate; controller state and board-level clock/power handoff are unverified."
+    },
+    "touch": [
+      {
+        "controller": "FocalTech/FTS family",
+        "compatible": "st,fts",
+        "i2c_address": "0x49",
+        "irq_gpio": 9,
+        "reset_gpio": 8,
+        "source_file": "kernel/arch/arm64/boot/dts/qcom/xiaomi/tucana/tucana-sdmmagpie.dtsi",
+        "note": "Matches active Android input name fts; runtime driver binding still needs confirmation."
+      },
+      {
+        "controller": "Goodix GT9886",
+        "compatible": "goodix,gt9886",
+        "i2c_address": "0x5d",
+        "irq_gpio": 9,
+        "reset_gpio": 8,
+        "source_file": "kernel/arch/arm64/boot/dts/qcom/xiaomi/tucana/tucana-sdmmagpie.dtsi",
+        "note": "Alternate enabled DTS node; not proven to be the active physical controller."
+      }
+    ],
+    "display": {
+      "candidate_panel_nodes": [
+        "xiaomi f4 41 06 0a fhd cmd",
+        "xiaomi f4 36 02 0b fhd cmd",
+        "xiaomi f4 42 06 0c fhd cmd",
+        "sw43404 amoled video"
+      ],
+      "source_file": "kernel/arch/arm64/boot/dts/qcom/xiaomi/tucana/tucana-sdmmagpie.dtsi",
+      "note": "Multiple panel variants exist in the public DTS; active panel identity and timing must be obtained from the phone DTBO/live FDT."
+    },
+    "usb": {
+      "source": "public SM7150 downstream FDT blob fdt-tucana from sm7150-mainline/downstream-fdt; not the live FDT read from this phone",
+      "source_url": "https://github.com/sm7150-mainline/downstream-fdt/blob/main/fdt-tucana",
+      "source_sha256": "791d0a8a87b378da4db15ab8c141a2de65712e4c45e4167ffe0fad5ad92d5853",
+      "qcom_wrapper": {
+        "compatible": "qcom,dwc-usb3-msm",
+        "reg_base": "0x0a600000",
+        "reg_size": "0x100000",
+        "clock_names": [
+          "core_clk",
+          "iface_clk",
+          "bus_aggr_clk",
+          "utmi_clk",
+          "sleep_clk",
+          "xo"
+        ],
+        "interrupt_cells": [
+          "0x1e9",
+          "0x82",
+          "0x1e6",
+          "0x1e8"
+        ],
+        "note": "Wrapper interrupt tuple values and clock phandles are source-DTB candidates only; resolve against the exact live DTBO/clock controller before MMIO."
+      },
+      "dwc3_core": {
+        "compatible": "snps,dwc3",
+        "reg_base": "0x0a600000",
+        "reg_size": "0xcd00",
+        "interrupt_candidate": "0x85",
+        "dr_mode": "otg",
+        "maximum_speed": "high-speed",
+        "note": "Public FDT advertises USB 2.0 high-speed and OTG role. This does not prove bootloader device-role state or that DWC3/PHY clocks remain enabled when XNU starts."
+      },
+      "qusb2_phy": {
+        "compatible": "qcom,qusb2phy-v2",
+        "reg_base": "0x088e2000",
+        "reg_size": "0x400",
+        "additional_register_windows": [
+          [
+            "0x00780200",
+            "0x4"
+          ],
+          [
+            "0x088e7014",
+            "0x4"
+          ]
+        ],
+        "note": "USB 2.0 PHY candidate. PHY power/clock/role handoff remains unknown."
+      },
+      "superspeed_phy": {
+        "compatible": "qcom,usb-ssphy-qmp-dp-combo",
+        "reg_base": "0x088e8000",
+        "reg_size": "0x3000",
+        "status_in_reference_fdt": "disabled",
+        "note": "Public FDT marks SuperSpeed PHY disabled. Initial host-video plan should target the high-speed USB2 path; do not access this PHY."
+      },
+      "bootargs_indices_in_reference_blob": {
+        "dtb_idx": "14",
+        "dtbo_idx": "10",
+        "note": "Indices extracted from this public FDT sample only; not independently confirmed against the current phone runtime."
+      }
+    }
+  },
+  "memory_observations": {
+    "source": "Android-exported /sys/firmware/devicetree/base directory listing; property contents are permission denied",
+    "reserved_memory_node_observed": "cont_splash_region@9c000000",
+    "reserved_memory_base_candidate": "0x9c000000",
+    "reserved_memory_size": null,
+    "note": "Node name suggests a continuous splash reservation at this base. Size, no-map/reusable flags, pixel format, stride, and ownership are not readable; do not treat as a verified framebuffer handoff."
+  },
+  "live_observation_limits": [
+    "Android denies reads of live FDT property contents, including /chosen/bootargs, /memory/reg, and reserved-memory reg properties.",
+    "Android denies reads of DRM DSI connector status/modes and panel_info sysfs properties.",
+    "/proc/cmdline and /proc/iomem are not readable to the shell user.",
+    "dumpsys display reports 1440x2880 at 60Hz, but this is not a native DSI panel identification."
+  ],
+  "usb_observations": {
+    "boot_controller_alias_observed": "a600000.dwc3",
+    "sys_usb_config_observed": "adb",
+    "sys_usb_state_observed": "adb",
+    "dtb_idx_observed": 12,
+    "dtbo_idx_observed": 3,
+    "source": "read-only adb shell getprop on the current Android boot, 2026-12-25",
+    "note": "Controller alias matches the public DWC3 node naming, but the live DTB/DTBO indices (12/3) differ from the public reference blob (14/10). Controller registers, clock/PHY state and XNU handoff remain unknown. The Linux UDC class contains a600000.dwc3, but its state attributes are inaccessible to the shell user. Android platform driver symlinks resolve to msm-dwc3 (wrapper) and dwc3 (core); runtime power attributes were not readable.",
+    "udc_name_observed": "a600000.dwc3",
+    "udc_sysfs_state": "UDC class entry exists; state/child attributes not readable to adb shell",
+    "linux_platform_driver_wrapper_observed": "msm-dwc3",
+    "linux_platform_driver_core_observed": "dwc3",
+    "driver_source": "readlink of /sys/bus/platform/devices/a600000.ssusb/driver and a600000.dwc3/driver",
+    "runtime_power_state": "not readable to adb shell"
+  },
+  "live_fdt_observations": {
+    "model": "TUCANA",
+    "compatible": "qcom,sdmmagpie-qrd|qcom,sdmmagpie|qcom,qrd",
+    "psci": {
+      "compatible": "arm,psci-1.0",
+      "method": "smc"
+    },
+    "cpu_count": 8,
+    "cpu_mpidr_nodes": [
+      {
+        "node": "cpu@0",
+        "mpidr_cells": [
+          "0x0",
+          "0x0"
+        ],
+        "enable_method": "psci",
+        "status": "okay"
+      },
+      {
+        "node": "cpu@100",
+        "mpidr_cells": [
+          "0x0",
+          "0x100"
+        ],
+        "enable_method": "psci",
+        "status": "okay"
+      },
+      {
+        "node": "cpu@200",
+        "mpidr_cells": [
+          "0x0",
+          "0x200"
+        ],
+        "enable_method": "psci",
+        "status": "okay"
+      },
+      {
+        "node": "cpu@300",
+        "mpidr_cells": [
+          "0x0",
+          "0x300"
+        ],
+        "enable_method": "psci",
+        "status": "okay"
+      },
+      {
+        "node": "cpu@400",
+        "mpidr_cells": [
+          "0x0",
+          "0x400"
+        ],
+        "enable_method": "psci",
+        "status": "okay"
+      },
+      {
+        "node": "cpu@500",
+        "mpidr_cells": [
+          "0x0",
+          "0x500"
+        ],
+        "enable_method": "psci",
+        "status": "okay"
+      },
+      {
+        "node": "cpu@600",
+        "mpidr_cells": [
+          "0x0",
+          "0x600"
+        ],
+        "enable_method": "psci",
+        "status": "okay"
+      },
+      {
+        "node": "cpu@700",
+        "mpidr_cells": [
+          "0x0",
+          "0x700"
+        ],
+        "enable_method": "psci",
+        "status": "okay"
+      }
+    ],
+    "memory_banks": [
+      {
+        "base": 2147483648,
+        "size": 2147483648
+      },
+      {
+        "base": 4294967296,
+        "size": 4240441344
+      }
+    ],
+    "generic_timer": {
+      "clock_frequency_hz": 19200000,
+      "interrupts": [
+        {
+          "type": "PPI",
+          "intid": 17,
+          "flags": "0xf08"
+        },
+        {
+          "type": "PPI",
+          "intid": 18,
+          "flags": "0xf08"
+        },
+        {
+          "type": "PPI",
+          "intid": 19,
+          "flags": "0xf08"
+        },
+        {
+          "type": "PPI",
+          "intid": 16,
+          "flags": "0xf08"
+        }
+      ],
+      "virtual_timer_intid_candidate": 19
+    },
+    "gic": {
+      "compatible": "arm,gic-v3",
+      "register_windows": [
+        {
+          "base": 396361728,
+          "size": 65536
+        },
+        {
+          "base": 396754944,
+          "size": 1048576
+        }
+      ]
+    },
+    "ufs": {
+      "compatible": "qcom,ufshc",
+      "register_windows": [
+        {
+          "base": 30949376,
+          "size": 12288
+        },
+        {
+          "base": 30998528,
+          "size": 32768
+        }
+      ],
+      "status": "ok"
+    },
+    "usb": {
+      "wrapper_compatible": "qcom,dwc-usb3-msm",
+      "wrapper_register_windows": [
+        {
+          "base": 174063616,
+          "size": 1048576
+        }
+      ],
+      "clock_names": "core_clk|iface_clk|bus_aggr_clk|utmi_clk|sleep_clk|xo",
+      "core_compatible": "snps,dwc3",
+      "core_register_windows": [
+        {
+          "base": 174063616,
+          "size": 52480
+        }
+      ],
+      "maximum_speed": "high-speed",
+      "qusb2_phy_register_windows": [
+        {
+          "base": 143532032,
+          "size": 1024
+        },
+        {
+          "base": 7864832,
+          "size": 4
+        },
+        {
+          "base": 143552532,
+          "size": 4
+        }
+      ]
+    },
+    "uart_candidate": {
+      "compatible": "qcom,msm-geni-serial-hs",
+      "register_windows": [
+        {
+          "base": 8962048,
+          "size": 16384
+        }
+      ],
+      "status": "ok"
+    },
+    "splash_reservation": {
+      "regions": [
+        {
+          "base": 2617245696,
+          "size": 24117248
+        }
+      ],
+      "format": null,
+      "stride": null,
+      "note": "Reservation only; no framebuffer writes are authorized by this observation."
+    },
+    "sanitized_fdt_sha256": "ef1ca380b0918a0b37a8fc1a615a15e08995f7a66e681cfe2a39c0ef186d2a0c",
+    "captured": "2026-12-25",
+    "caveat": "Captured from the running Android kernel after DTBO merge; hardware topology is live, but pre-kernel ABL clock/PHY state and framebuffer handoff are not proven.",
+    "highmem_access_test": {
+      "date": "2026-12-25",
+      "result": "read/write/readback/restore succeeded at all three sampled addresses",
+      "points": [
+        "0x100100000",
+        "0x180100000",
+        "0x1fc900000"
+      ],
+      "success_path_delay_seconds": 10,
+      "adb_return_elapsed_seconds": 30,
+      "android_boot_completed": true,
+      "scope_caveat": "Sampled addresses only; not a full memory scrub or proof that every page in the bank is safe."
+    }
+  },
+  "headless_loader": {
+    "status": "built; synthetic Mach-O handoff smoke image generated; not yet tested on hardware",
+    "entry": "AArch64 ARM64 Image, accepts EL1/EL2 and calls tucana_shim_main",
+    "payload": "SWEETXNU v1 payload from tools/mkpayload.py, passed in Android boot ramdisk",
+    "adt": "Apple Device Tree parsed separately from the Qualcomm FDT passed by ABL",
+    "checks": [
+      "ABL FDT magic/size and /chosen initrd-start/initrd-end",
+      "Apple ADT structure, root qcom,tucana and qcom,sm7150 compatibles",
+      "ADT dram-base/dram-size match the payload",
+      "all Mach-O segment source and destination bounds",
+      "entry point lies in a file-backed segment",
+      "kernel, ADT and boot_args fit inside the validated upper RAM bank"
+    ],
+    "boot_args_video": "all zero",
+    "mmio_access": [],
+    "partition_access": false,
+    "requires_real_xnu_kernel": true,
+    "hardware_smoke_pending": true
+  }
+}

@@ -20,7 +20,7 @@ diff --git a/bsd/conf/Makefile.template b/bsd/conf/Makefile.template
  SFLAGS+= -include meta_features.h
 +
 +# This provider is built into SWEET; other boards use their normal kext.
-+ifeq ($(CURRENT_MACHINE_CONFIG),SWEET)
++ifneq ($(filter $(CURRENT_MACHINE_CONFIG),SWEET TUCANA),)
 +SWEET_PTHREAD_ROOT = $(SRCROOT)/bsd/pthread/sweet_libpthread
 +SWEET_PTHREAD_INC = -I$(SWEET_PTHREAD_ROOT) -I$(SWEET_PTHREAD_ROOT)/private -I$(SWEET_PTHREAD_ROOT)/include
 +sweet_pthread_init.o_INCFLAGS = $(SWEET_PTHREAD_INC)

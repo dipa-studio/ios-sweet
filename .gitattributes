@@ -1,0 +1,3 @@
+# Unified-diff context lines in patch files intentionally carry a leading
+# space (including blank context lines and tab-indented Makefile lines).
+xnu/patches/*.patch whitespace=-blank-at-eol,-space-before-tab
